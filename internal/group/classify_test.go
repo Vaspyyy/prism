@@ -103,7 +103,7 @@ func refInComment(before, trimmed string, st style) bool {
 			return true
 		}
 	}
-	if st.line == nil && !st.block && strings.Contains(before, "<!--") && !strings.Contains(before, "-->") {
+	if !st.code && st.line == nil && !st.block && strings.Contains(before, "<!--") && !strings.Contains(before, "-->") {
 		return true
 	}
 	return false
@@ -135,7 +135,7 @@ func refClassify(h search.Hit, st style) string {
 }
 
 var testStyles = map[string]style{"js": jsStyle, "slash": slashStyle, "typed": typedStyle, "hash": hashStyle, "py": pyStyle,
-	"conf": confStyle, "dash": dashStyle, "css": cssStyle, "plain": plainStyle, "jsonc": styleOf("a.jsonc")}
+	"conf": confStyle, "dash": dashStyle, "rig": rigStyle, "css": cssStyle, "plain": plainStyle, "jsonc": styleOf("a.jsonc")}
 
 // lineText answers what the reference answers, at every byte of random
 // lines made of the characters that matter.

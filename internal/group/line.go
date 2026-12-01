@@ -39,7 +39,7 @@ func newLineText(text, trimmed string, st style, last int) *lineText {
 		lt.marks[k] = strScan{text: text, st: st}
 		lt.firsts[k] = -2
 	}
-	if st.line == nil && !st.block {
+	if !st.code && st.line == nil && !st.block {
 		lt.html, lt.htmlEnd = strings.Index(text, "<!--"), strings.Index(text, "-->")
 	}
 	return lt
@@ -74,7 +74,7 @@ func (lt *lineText) inComment(at int) bool {
 			}
 		}
 	}
-	if st.line == nil && !st.block && lt.html >= 0 && lt.html+4 <= at && !(lt.htmlEnd >= 0 && lt.htmlEnd+3 <= at) {
+	if !st.code && st.line == nil && !st.block && lt.html >= 0 && lt.html+4 <= at && !(lt.htmlEnd >= 0 && lt.htmlEnd+3 <= at) {
 		return true
 	}
 	return false

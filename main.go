@@ -30,7 +30,7 @@ import (
 	"golang.org/x/term"
 )
 
-const version = "0.5.2"
+const version = "0.5.3"
 
 type options struct {
 	pattern                    string

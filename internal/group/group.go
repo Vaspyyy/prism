@@ -322,7 +322,7 @@ func declKind(h search.Hit) string {
 }
 
 var (
-	containers  = map[string]bool{"type": true, "struct": true, "class": true, "interface": true, "enum": true, "trait": true, "union": true, "record": true, "object": true}
+	containers  = map[string]bool{"type": true, "struct": true, "soa": true, "class": true, "interface": true, "enum": true, "trait": true, "union": true, "record": true, "object": true}
 	fieldBefore = regexp.MustCompile(`^\s*(?:(?:pub(?:\([^)]*\))?|public|private|protected|internal|readonly|static|final|val|var|let|const|declare|override|abstract|mut|required|late)\s+)*$`)
 	fieldAfter  = regexp.MustCompile(`^(?:\s+[\w*\[\]<>.&(]|\s*[?!]?\s*:[^:]|\s*=[^=>]|\s*[,;]|\s*$|\s*\(|\s*\{)`)
 )
@@ -471,6 +471,7 @@ var (
 	pyStyle    = style{line: []string{"#"}, quotes: "\"'", code: true, fstrings: true}
 	confStyle  = style{line: []string{"#"}, quotes: "\"'"} // YAML, TOML, INI: data
 	dashStyle  = style{line: []string{"--"}, quotes: "\"'", code: true}
+	rigStyle   = style{quotes: "\"", code: true}
 	cssStyle   = style{block: true, quotes: "\"'"}
 	plainStyle = style{} // data, Markdown, HTML: no string labels
 )
@@ -494,6 +495,8 @@ func styleOf(path string) style {
 		return style{line: []string{"//"}, block: true}
 	case "lua", "sql", "hs", "elm", "ada":
 		return dashStyle
+	case "rig":
+		return rigStyle
 	case "css", "scss", "less":
 		return cssStyle
 	}
@@ -505,7 +508,7 @@ func styleOf(path string) style {
 }
 
 var (
-	defKeyword  = regexp.MustCompile(`(?:^|[\s(,])(?:function\*?|def|fn|func|class|struct|enum|interface|trait|type|module|namespace|macro_rules!|record|object|union)\s+(?:<[^>]*>\s*)?(?:\([^)]*\)\s*)?[\w.]*$`)
+	defKeyword  = regexp.MustCompile(`(?:^|[\s(,])(?:function\*?|def|fn|func|class|struct|soa|enum|interface|trait|type|module|namespace|macro_rules!|record|object|union)\s+(?:<[^>]*>\s*)?(?:\([^)]*\)\s*)?[\w.]*$`)
 	declKeyword = regexp.MustCompile(`(?:^|[\s(,{])(?:const|let|var|val|local|my|our|static|final|auto|mut|global|nonlocal|readonly)\s+(?:mut\s+|\*\s*|&\s*)*(?:[\w$]+\s*,\s*)*[\[{(]?\s*(?:[\w$]+\s*,\s*)*$`)
 	assignAfter = regexp.MustCompile(`^\s*(?:\[[^\]]*\]\s*)?(?:(?:[-+*/%&|^]|<<|>>|>>>|\?\?|\|\||&&|\*\*)?=(?:[^=>~]|$)|\+\+|--)`)
 	goDecl      = regexp.MustCompile(`^\s*(?:,\s*[\w$]+\s*)*:=`)

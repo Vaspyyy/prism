@@ -1071,3 +1071,51 @@ func TestRefPatternAmbiguousPath(t *testing.T) {
 	}
 	expect(t, out, "seek: util.go:3: 2 paths end in util.go; name one: a/util.go:3, b/util.go:3\n")
 }
+
+func TestRigRefAndCallers(t *testing.T) {
+	dir := t.TempDir()
+	t.Chdir(dir)
+	writeFile := func(rel, content string) {
+		t.Helper()
+		p := filepath.Join(dir, rel)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writeFile("math.rig", strings.Join([]string{
+		`const LIMIT: i64 = 10:i64`,
+		``,
+		`fn clamped(%x: i64) -> i64`,
+		`  effects [pure]`,
+		`  require {`,
+		`    %ok: bool = ge.i64 %x, 0:i64`,
+		`    check %ok`,
+		`  }`,
+		`{`,
+		`entry:`,
+		`  ret %x`,
+		`}`,
+		``,
+		`fn main() -> i64 {`,
+		`entry:`,
+		`  %s: ptr = str "clamped"`,
+		`  %r: i64 = call clamped(5:i64)`,
+		`  ret %r`,
+		`}`,
+	}, "\n")+"\n")
+
+	out, code := seek(t, "math.rig:clamped")
+	if code != 0 {
+		t.Fatalf("exit %d:\n%s", code, out)
+	}
+	expect(t, out,
+		`seek: math.rig:clamped (fn, L3-12)`,
+		`fn clamped(%x: i64) -> i64`,
+		`  fn main  L14-19`,
+		`16 %s: ptr = str "clamped"  (string)`,
+		`17 %r: i64 = call clamped(5:i64)`,
+	)
+}
