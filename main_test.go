@@ -816,3 +816,38 @@ func TestNoSymbolsInsideMultilineStrings(t *testing.T) {
 		t.Errorf("no changed symbol and no next: line:\n%s", out)
 	}
 }
+
+func TestRigChangedSymbol(t *testing.T) {
+	write, commit := repo(t)
+	orig := strings.Join([]string{
+		`const K: i64 = 1:i64`,
+		``,
+		`fn clamped(%x: i64) -> i64`,
+		`  effects [pure]`,
+		`{`,
+		`entry:`,
+		`  ret %x`,
+		`}`,
+		``,
+		`kernel fn step(%p: ptr) -> void`,
+		`  workgroup [64, 1, 1]`,
+		`{`,
+		`entry:`,
+		`  ret`,
+		`}`,
+	}, "\n") + "\n"
+	write("math.rig", orig)
+	commit("init rig")
+	write("math.rig", strings.Replace(orig, "  ret %x", "  %y: i64 = add.i64 %x, $K\n  ret %y", 1))
+	out, code := recap(t)
+	if code != 0 {
+		t.Fatalf("exit %d:\n%s", code, out)
+	}
+	if !strings.Contains(out, "math.rig") || !strings.Contains(out, "fn clamped") {
+		t.Errorf("expected changed Rig symbol clamped in:\n%s", out)
+	}
+	show, code := recap(t, "--show", "math.rig:clamped")
+	if code != 0 || !strings.HasPrefix(show, "changed fn clamped  (math.rig L3-9, was L3-8)\n") {
+		t.Errorf("--show math.rig:clamped: exit %d:\n%s", code, show)
+	}
+}

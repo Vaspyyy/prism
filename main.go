@@ -25,7 +25,7 @@ import (
 	"github.com/Vaspyyy/recap/internal/render"
 )
 
-const version = "0.4.3"
+const version = "0.4.4"
 
 type opts struct {
 	staged, patch, agent, noUntracked bool
