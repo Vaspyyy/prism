@@ -118,6 +118,7 @@ const (
 	indent                // the next line indented as much or less (Python, GDScript)
 	keyword               // indentation, plus a closing "end" line (Ruby, Lua)
 	headings              // the next heading of the same or a higher level
+	rigDecl               // Rig top-level declarations (fn/kernel with clauses, soa, data, const)
 )
 
 type lang struct {
@@ -195,6 +196,11 @@ var (
 	luaRules = prepare([]rule{r("function", `^(?:local )?function ([\w.:]+)`)})
 	rbRules  = prepare([]rule{r("", `^\s{0,2}(def|class|module) ([\w.?!:]+)`)})
 	mdRules  = prepare([]rule{r("", `^(#{1,3}) (.+)`)})
+	rigRules = prepare([]rule{
+		r("kernel", `^kernel fn ([A-Za-z_]\w*)`),
+		r("fn", `^fn ([A-Za-z_]\w*)`),
+		r("", `^(soa|data|const) ([A-Za-z_]\w*)`),
+	})
 )
 
 var (
@@ -210,6 +216,7 @@ var (
 	luaLang  = lang{rules: luaRules, style: keyword}
 	rbLang   = lang{rules: rbRules, style: keyword}
 	mdLang   = lang{rules: mdRules, style: headings}
+	rigLang  = lang{rules: rigRules, style: rigDecl}
 )
 
 var langByExt = map[string]*lang{
@@ -220,6 +227,7 @@ var langByExt = map[string]*lang{
 	"java": &javaLang, "kt": &ktLang, "kts": &ktLang, "cs": &javaLang, "scala": &ktLang,
 	"gd": &gdLang, "sh": &shLang, "bash": &shLang, "zsh": &shLang,
 	"lua": &luaLang, "rb": &rbLang, "md": &mdLang, "markdown": &mdLang,
+	"rig": &rigLang,
 }
 
 func langOf(name string) *lang { return langByExt[ext(name)] }
@@ -453,11 +461,116 @@ func findEnds(lg *lang, src *source, text []bool, syms []Symbol) {
 					break
 				}
 			}
+		case rigDecl:
+			limit := len(lines)
+			if k+1 < len(syms) {
+				limit = syms[k+1].Line - 1
+			}
+			s.End = rigEnd(src, s.Line-1, limit, s.Kind)
 		}
 		if s.End < s.Line {
 			s.End = s.Line
 		}
 	}
+}
+
+// rigEnd returns the 1-based closing line of a Rig top-level declaration.
+// const is single-line; data closes on its matching ]; soa closes on its
+// matching }; fn and kernel may carry require/ensure { … } clauses before
+// the body { … }, so they close on the body's matching } (not a clause's)
+// and stop before any later top-level declaration even when Parse's limit
+// left it out of syms.
+func rigEnd(src *source, start, limit int, kind string) int {
+	if kind == "const" {
+		return start + 1
+	}
+	openCh, closeCh := byte('{'), byte('}')
+	if kind == "data" {
+		openCh, closeCh = '[', ']'
+	}
+	isFn := kind == "fn" || kind == "kernel"
+	lx := newLexer(src)
+	depth, opened, lastClose := 0, false, 0
+	seenParams, inClause, blockIsClause := false, false, false
+	for j := start; j < limit; j++ {
+		if j > start && depth == 0 && isRigTopLevel(src.lines[j]) {
+			break
+		}
+		if src.endBudget -= len(src.lines[j]) + 1; src.endBudget < 0 {
+			break
+		}
+		lx.scan(j)
+		line := src.lines[j]
+		for _, sg := range lx.segs {
+			if sg.kind != code {
+				continue
+			}
+			wordStart := -1
+			for k := sg.from; k <= sg.to; k++ {
+				if k < sg.to && isIdent(line[k]) {
+					if wordStart < 0 {
+						wordStart = k
+					}
+					continue
+				}
+				if wordStart >= 0 && isFn && depth == 0 && seenParams {
+					if wordStart == 0 || (line[wordStart-1] != '%' && line[wordStart-1] != '$' && line[wordStart-1] != '.') {
+						switch line[wordStart:k] {
+						case "require", "ensure", "perf_budget":
+							inClause = true
+						}
+					}
+				}
+				wordStart = -1
+				if k == sg.to {
+					break
+				}
+				switch line[k] {
+				case ')':
+					if isFn && depth == 0 {
+						seenParams = true
+					}
+				case openCh:
+					if depth == 0 {
+						blockIsClause = inClause
+						inClause = false
+					}
+					depth++
+					opened = true
+				case closeCh:
+					if depth > 0 {
+						depth--
+						if depth == 0 {
+							lastClose = j + 1
+							if !isFn || !blockIsClause {
+								return lastClose
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+	if depth > 0 {
+		return limit
+	}
+	if lastClose > 0 {
+		return lastClose
+	}
+	if opened {
+		return limit
+	}
+	return start + 1
+}
+
+// isRigTopLevel reports whether a line starts a Rig top-level item at column 0.
+func isRigTopLevel(line string) bool {
+	return strings.HasPrefix(line, "fn ") ||
+		strings.HasPrefix(line, "kernel fn ") ||
+		strings.HasPrefix(line, "soa ") ||
+		strings.HasPrefix(line, "data ") ||
+		strings.HasPrefix(line, "const ") ||
+		strings.HasPrefix(line, "import ")
 }
 
 // braceEnd returns the 1-based line of the brace that closes the block

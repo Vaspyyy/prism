@@ -287,3 +287,73 @@ func TestReadNamedPipe(t *testing.T) {
 		t.Fatal("Read or openFile blocks on a named pipe")
 	}
 }
+
+func TestRig(t *testing.T) {
+	src := strings.Join([]string{
+		`import "std/mem.rig"`,
+		`const K: i64 = 4:i64`,
+		`soa Grid[8] {`,
+		`  x: f32,`,
+		`  y: f32`,
+		`}`,
+		`data TAB: i32 [`,
+		`  1, 2`,
+		`]`,
+		`fn with_clauses(%a: i64) -> i64`,
+		`  effects [pure, leaf]`,
+		`require {`,
+		`  %ok: bool = ge.i64 %a, 0:i64`,
+		`  check %ok`,
+		`}`,
+		`{`,
+		`entry:`,
+		`  %s: ptr = str "{\"x\":\"}\"}"`,
+		`  ret %a`,
+		`}`,
+		`fn require(%x: i64) -> i64 @inline {`,
+		`entry:`,
+		`  ret %x`,
+		`}`,
+		`kernel fn k(%p: ptr) -> void`,
+		`  workgroup [64, 1, 1]`,
+		`  shared [512]`,
+		`{`,
+		`entry:`,
+		`  ret`,
+		`}`,
+	}, "\n") + "\n"
+	want := "const K 2-2; soa Grid 3-6; data TAB 7-9; fn with_clauses 10-20; fn require 21-24; kernel k 25-31"
+	if got := spans("a.rig", src); got != want {
+		t.Errorf("rig:\n got  %s\n want %s", got, want)
+	}
+
+	// Parse with a small limit must keep the exact End of the last returned
+	// symbol instead of running through later functions to EOF.
+	full := Parse("a.rig", []byte(src), 100)
+	for _, lim := range []int{1, 4, 5} {
+		sub := Parse("a.rig", []byte(src), lim)
+		if len(sub) != lim {
+			t.Fatalf("Parse limit=%d returned %d symbols", lim, len(sub))
+		}
+		for i := range sub {
+			if sub[i] != full[i] {
+				t.Errorf("Parse limit=%d sym[%d]: got %+v, want %+v", lim, i, sub[i], full[i])
+			}
+		}
+	}
+
+	// An unclosed fn body after a closed require clause extends to EOF/next
+	// symbol, not to the require clause's closing brace.
+	unclosed := strings.Join([]string{
+		`fn broken(%a: i64) -> i64`,
+		`  require {`,
+		`    check 1:bool`,
+		`  }`,
+		`{`,
+		`entry:`,
+		`  ret %a`,
+	}, "\n") + "\n"
+	if got, want := spans("broken.rig", unclosed), "fn broken 1-7"; got != want {
+		t.Errorf("rig unclosed:\n got  %s\n want %s", got, want)
+	}
+}

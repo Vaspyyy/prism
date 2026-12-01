@@ -1,0 +1,56 @@
+import "std/mem.rig"
+
+const SCALE: i64 = 16:i64
+
+soa Vec[64] { x: f32, y: f32 }
+
+soa Grid[8] {
+  px: f32,
+  py: f32
+}
+
+data LUT: f32 [
+  0.0, 1.0,
+  2.0, 3.0
+]
+
+data EMPTY: u8 [ ]
+
+fn helper(%x: i64) -> i64 @inline {
+entry:
+  ret %x
+}
+
+fn clamped(%x: i64, %hi: i64) -> i64 @noinline
+  effects [pure, leaf]
+  require {
+    %ok: bool = gt.i64 %hi, 0:i64
+    check %ok
+  }
+  ensure (%r) {
+    %ge: bool = ge.i64 %r, 0:i64
+    check %ge
+  }
+{
+entry:
+  %msg: ptr = str "{\"k\":\"not a close}\"}"
+  %z: bool = lt.i64 %x, 0:i64
+  br %z, zero, keep
+zero:
+  ret 0:i64
+keep:
+  ret %x
+}
+
+kernel fn step(%buf: ptr, %n: i32) -> void
+  workgroup [64, 1, 1]
+  shared [1024]
+  require {
+    %pos: bool = gt.i32 %n, 0:i32
+    check %pos
+  }
+{
+entry:
+  %id: i32 = global_id.i32 0:i64
+  ret
+}
