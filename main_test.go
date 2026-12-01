@@ -578,3 +578,42 @@ func lcs(a, b []string) int {
 	}
 	return dp[0][0]
 }
+
+func TestRigRefReplace(t *testing.T) {
+	rigSrc := strings.Join([]string{
+		`const K: i64 = 1:i64`,
+		``,
+		`fn clamped(%x: i64) -> i64`,
+		`  effects [pure]`,
+		`  require {`,
+		`    %ok: bool = ge.i64 %x, 0:i64`,
+		`    check %ok`,
+		`  }`,
+		`{`,
+		`entry:`,
+		`  ret %x`,
+		`}`,
+		``,
+		`fn other(%x: i64) -> i64 {`,
+		`entry:`,
+		`  ret %x`,
+		`}`,
+	}, "\n") + "\n"
+	dir := tree(t, map[string]string{"math.rig": rigSrc})
+	out, code := splice(t, dir, `math.rig:clamped
+<<<<<<< SEARCH
+  ret %x
+=======
+  %y: i64 = add.i64 %x, $K
+  ret %y
+>>>>>>> REPLACE
+`)
+	if code != 0 {
+		t.Fatalf("exit %d:\n%s", code, out)
+	}
+	wants(t, out, "math.rig", "changed fn clamped L3-13 (+2 -1)")
+	got := read(t, dir, "math.rig")
+	if strings.Count(got, "add.i64 %x, $K") != 1 || !strings.Contains(got, "fn other(%x: i64) -> i64 {\nentry:\n  ret %x\n}") {
+		t.Errorf("unexpected math.rig after ref-scoped replace:\n%s", got)
+	}
+}
