@@ -15,6 +15,8 @@ import (
 
 	"golang.org/x/term"
 
+	"github.com/Vaspyyy/prism/repo"
+	"github.com/Vaspyyy/prism/report"
 	"github.com/Vaspyyy/prism/tools/glint/internal/agent"
 	"github.com/Vaspyyy/prism/tools/glint/internal/config"
 	"github.com/Vaspyyy/prism/tools/glint/internal/dash"
@@ -26,8 +28,7 @@ import (
 	"github.com/Vaspyyy/prism/tools/glint/internal/render"
 	"github.com/Vaspyyy/prism/tools/glint/internal/theme"
 	"github.com/Vaspyyy/prism/tools/glint/internal/tui"
-	"github.com/Vaspyyy/prism/repo"
-	"github.com/Vaspyyy/prism/report"
+	toolpack "github.com/Vaspyyy/prism/tools/pack"
 )
 
 const version = "0.14.0"
@@ -53,6 +54,7 @@ type options struct {
 	thumbs                      string
 	interactive, watch          bool
 	agentMode, outline          bool
+	packMode                    bool
 	noContext                   bool
 	projects                    bool
 	budget                      int
@@ -89,6 +91,7 @@ func newFlagSet(o *options) *flagSet {
 	f.BoolVarP(&o.agentMode, "agent", "A", false, "compact, token-efficient output for AI agents")
 	f.IntVar(&o.budget, "budget", 200, "with --agent: approximate line budget for the tree")
 	f.BoolVar(&o.outline, "outline", false, "with --agent: list symbols (funcs, types) with line numbers")
+	f.BoolVar(&o.packMode, "pack", false, "pack repository into Markdown for a notebook AI (passes remaining args to pack)")
 	f.BoolVar(&o.noContext, "no-context", false, "ignore context; also PRISM_NO_CONTEXT=1")
 	f.BoolVar(&o.json, "json", false, "machine-readable JSON output")
 	f.IntVarP(&o.width, "width", "w", 0, "override terminal width")
@@ -202,6 +205,9 @@ func Run(args []string) int {
 
 func run(args []string, stdout, stderr io.Writer) int {
 	given := args
+	if packArgs, ok := extractPackArgs(args); ok {
+		return toolpack.RunTo(packArgs, stdout, stderr)
+	}
 	if env := os.Getenv("GLINT_OPTS"); env != "" {
 		args = append(strings.Fields(env), args...)
 	} else if len(args) > 0 && isVersionOnly(args) {
@@ -879,4 +885,47 @@ func resortTree(e *fsx.Entry, sortKey string, reverse bool, groupDirs string) {
 			resortTree(c, sortKey, reverse, groupDirs)
 		}
 	}
+}
+
+// extractPackArgs checks for --pack before "--" and returns the args to pass
+// directly to pack (defaulting to "." when no positional source is given).
+func extractPackArgs(args []string) ([]string, bool) {
+	idx := -1
+	for i, a := range args {
+		if a == "--" {
+			break
+		}
+		if a == "--pack" {
+			idx = i
+			break
+		}
+	}
+	if idx < 0 {
+		return nil, false
+	}
+	rest := make([]string, 0, len(args))
+	for i, a := range args {
+		if i == idx || a == "--no-config" {
+			continue
+		}
+		rest = append(rest, a)
+	}
+	hasTarget := false
+	for i := 0; i < len(rest); i++ {
+		a := rest[i]
+		if a == "-h" || a == "--help" || a == "-V" || a == "--version" {
+			return rest, true
+		}
+		if a == "-o" || a == "-x" || a == "--exclude" || a == "-c" || a == "--commits" || a == "--max-file" || a == "--max-chars" {
+			i++
+			continue
+		}
+		if !strings.HasPrefix(a, "-") || a == "-" {
+			hasTarget = true
+		}
+	}
+	if !hasTarget {
+		rest = append(rest, ".")
+	}
+	return rest, true
 }

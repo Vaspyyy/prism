@@ -21,12 +21,12 @@ import (
 
 	"github.com/Vaspyyy/prism/repo"
 	"github.com/Vaspyyy/prism/report"
-	"github.com/Vaspyyy/prism/work"
 	"github.com/Vaspyyy/prism/tools/seek/internal/files"
 	"github.com/Vaspyyy/prism/tools/seek/internal/group"
 	"github.com/Vaspyyy/prism/tools/seek/internal/render"
 	"github.com/Vaspyyy/prism/tools/seek/internal/search"
 	"github.com/Vaspyyy/prism/tools/seek/internal/suggest"
+	"github.com/Vaspyyy/prism/work"
 	"golang.org/x/term"
 )
 

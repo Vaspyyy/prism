@@ -1,46 +1,43 @@
 # Prism
 
-The shared layer that lets **glint**, **crux**, **seek** and **recap** build on each other's results.
+The unified static multicall CLI and shared Go library for **glint**, **seek**, **recap**, **crux**, **splice**, **peek**, **lens**, and **pack**.
 
-Prism is not a fifth tool that wraps the other four. It is a small Go library that all four import, plus (later) a thin `prism` command for the few things no single tool should own. The goal: after `recap` shows a commit, an agent can take a changed function straight to `seek` (definition and callers) and on to `crux` (the tests that mention it) without retyping a path or a symbol, and every step says honestly what it knows.
+One static, zero-CGO Go binary (`prism`) ships all eight tools via `argv[0]` symlink dispatch (`prism install-links`) and subcommand dispatch (`prism <tool> ...`), plus bare `prism` / `prism brief` for an instant session briefing and `prism mcp` for a built-in zero-dep JSON-RPC 2.0 MCP server.
 
-Status (2026-11-08): v1 is done: phases 0 to 3 of the [roadmap](docs/roadmap.md). glint 0.9.0, seek 0.4.0, recap 0.4.0 and crux 0.6.0 print and accept the same refs, have `--json` in the shared `prism/1` format, and share context: recap's focus, crux's last run and the current changes show up as marks in every tool, each report says what context changed, and `next:` lines chain the tools without retyping a path or a symbol. `e2e/` runs the v1 acceptance test on every PR. Next: the items under "After v1" and "Found along the way" in the roadmap.
+## Install
 
 ```sh
-go get github.com/Vaspyyy/prism
+go install github.com/Vaspyyy/prism/cmd/prism@latest
+prism install-links
 ```
 
-## Principles
+This creates symlinks (`glint`, `seek`, `recap`, `crux`, `splice`, `peek`, `lens`, `pack` → `prism`) beside `prism`. Every short command continues to work identically, and `glint -A file.json|app.log|data.csv` and `glint --pack` delegate in-process to `peek` and `pack`.
 
-1. **Every tool stays standalone and quick.** A simple search is still just `seek setSpeed`. Prism makes results connect; it never adds a workflow you have to go through.
-2. **Agents get the best result without being told how.** If good results depend on the user, or on an opt-in an agent has to remember, that is a tooling bug. Smart behaviour is on by default.
-3. **One name for one thing.** A symbol or file printed by one tool is accepted by all the others, in exactly the form it was printed. See [refs](docs/refs.md).
-4. **Context helps, never hides.** Tools use what they know about the repo and the current work to rank, annotate and fill gaps, but never drop a result, and they say what context they used. See [context](docs/context.md).
-5. **Claims match evidence.** A search hit can suggest a test; only measured data can say the test covers the change. Every link between results records its basis. See [evidence](docs/evidence.md).
-6. **Readable by default, structured on request.** The text reports stay the default (and what agents read). `--json` gives programs a stable, versioned format. See [output](docs/output.md).
-7. **Library first.** Shared behaviour lives in one module with one version, so the tools can't drift apart.
+```sh
+prism                  # instant "where am I" briefing (repo, branch, commands, changed symbols, last crux run, next:)
+prism brief --json     # machine-readable prism/1 envelope
+prism mcp              # stdio JSON-RPC 2.0 MCP server exposing prism_brief and all 8 tools
+prism install-links    # create/verify symlinks next to the prism binary
+```
 
-## Architecture
+## Library Architecture
+
+The core library packages remain **100% stdlib-only** (enforced in CI) so external Go consumers can import them cleanly:
 
 ```
-github.com/Vaspyyy/prism          (Go, stdlib only, GPL-3.0 like the tools)
-├── outline/   symbol finder, moved here from glint (one parser version for everyone)
+github.com/Vaspyyy/prism          (core packages: stdlib only, GPL-3.0)
+├── outline/   symbol finder (one parser version for every tool)
 ├── ref/       parse, format and match refs ("internal/files/files.go:List")
 ├── repo/      repo root, worktree, git dir, HEAD, branch, default branch, path handling
-├── changes/   changed line ranges -> changed symbols (light; recap keeps its rich analysis)
-├── focus/     the small amount of remembered context (per worktree, per agent session)
-├── work/      one run's context: loads changes and focus, gives marks, the context: line, the JSON context
-├── evidence/  link types, basis levels and the wording each basis allows
+├── changes/   changed line ranges -> changed symbols
+├── focus/     remembered per-worktree context (recap focus, crux last run)
+├── work/      one run's context: marks, context: header, JSON context
+├── evidence/  link types, basis levels and allowed wording
 ├── testcmd/   build a test command for a set of test refs (go test -run, pytest, cargo test)
-└── report/    the JSON envelope and shared objects (Symbol, Location, Link, Next)
-
-glint ──┐
-seek  ──┼──> prism        prism never imports a tool
-recap ──┤
-crux  ──┘
+├── report/    prism/1 JSON envelope and shared objects (Symbol, Location, Link, Next)
+├── cmd/prism/ multicall binary (argv[0] dispatch, brief, install-links, mcp)
+└── tools/     in-tree implementations (glint, seek, recap, crux, splice, peek, lens, pack)
 ```
-
-`cmd/prism` comes after v1 (see [roadmap](docs/roadmap.md)).
 
 A change to outline's rules shows up as a diff of `outline/testdata/corpus.golden`, every symbol it finds in a file of each language it supports; `go test ./outline -update` rewrites it.
 

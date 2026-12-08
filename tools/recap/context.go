@@ -12,10 +12,10 @@ import (
 	"github.com/Vaspyyy/prism/ref"
 	prismrepo "github.com/Vaspyyy/prism/repo"
 	"github.com/Vaspyyy/prism/report"
-	"github.com/Vaspyyy/prism/work"
 	"github.com/Vaspyyy/prism/tools/recap/internal/analyze"
 	"github.com/Vaspyyy/prism/tools/recap/internal/gitx"
 	"github.com/Vaspyyy/prism/tools/recap/internal/render"
+	"github.com/Vaspyyy/prism/work"
 )
 
 // Context, as Prism's docs/context.md describes it: recap reads the focus

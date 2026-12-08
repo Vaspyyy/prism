@@ -3,8 +3,8 @@ package render
 import (
 	"io/fs"
 
-	"github.com/Vaspyyy/prism/tools/glint/internal/fsx"
 	"github.com/Vaspyyy/prism/report"
+	"github.com/Vaspyyy/prism/tools/glint/internal/fsx"
 )
 
 func fileType(e *fsx.Entry) string {

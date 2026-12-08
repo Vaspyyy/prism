@@ -10,12 +10,12 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/Vaspyyy/prism/tools/glint/internal/git"
-	"github.com/Vaspyyy/prism/tools/glint/internal/regfile"
 	"github.com/Vaspyyy/prism/outline"
 	"github.com/Vaspyyy/prism/ref"
 	"github.com/Vaspyyy/prism/repo"
 	"github.com/Vaspyyy/prism/report"
+	"github.com/Vaspyyy/prism/tools/glint/internal/git"
+	"github.com/Vaspyyy/prism/tools/glint/internal/regfile"
 	"github.com/Vaspyyy/prism/work"
 )
 

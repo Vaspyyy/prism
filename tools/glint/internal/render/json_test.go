@@ -6,9 +6,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Vaspyyy/prism/report"
 	"github.com/Vaspyyy/prism/tools/glint/internal/fsx"
 	"github.com/Vaspyyy/prism/tools/glint/internal/git"
-	"github.com/Vaspyyy/prism/report"
 )
 
 func dir(name string, kids ...*fsx.Entry) *fsx.Entry {

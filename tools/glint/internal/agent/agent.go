@@ -21,12 +21,13 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/Vaspyyy/prism/repo"
 	"github.com/Vaspyyy/prism/tools/glint/internal/fsx"
 	"github.com/Vaspyyy/prism/tools/glint/internal/git"
 	"github.com/Vaspyyy/prism/tools/glint/internal/img"
 	"github.com/Vaspyyy/prism/tools/glint/internal/project"
 	"github.com/Vaspyyy/prism/tools/glint/internal/regfile"
-	"github.com/Vaspyyy/prism/repo"
+	toolpeek "github.com/Vaspyyy/prism/tools/peek"
 	"github.com/Vaspyyy/prism/work"
 )
 
@@ -2436,6 +2437,9 @@ func describeFile(w io.Writer, path string, st fs.FileInfo, opt Options, here fu
 	}
 	fmt.Fprintln(w, line)
 	if len(n.symbols) == 0 {
+		if !n.binary && n.target == "" && n.mode.IsRegular() && isPeekableExt(extKey(n.name)) {
+			toolpeek.RunTo([]string{"-A", abs}, w)
+		}
 		return
 	}
 	const maxSyms = 150
@@ -2471,4 +2475,12 @@ func describeFile(w io.Writer, path string, st fs.FileInfo, opt Options, here fu
 		}
 		fmt.Fprintf(w, "  #defines (%d): %s%s\n", len(defines), strings.Join(list, " "), extra)
 	}
+}
+
+func isPeekableExt(ext string) bool {
+	switch ext {
+	case "json", "jsonl", "ndjson", "csv", "tsv", "log":
+		return true
+	}
+	return false
 }

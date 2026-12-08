@@ -10,10 +10,10 @@ import (
 
 	"golang.org/x/term"
 
-	"github.com/Vaspyyy/prism/tools/glint/internal/agent"
-	"github.com/Vaspyyy/prism/tools/glint/internal/render"
 	"github.com/Vaspyyy/prism/repo"
 	"github.com/Vaspyyy/prism/report"
+	"github.com/Vaspyyy/prism/tools/glint/internal/agent"
+	"github.com/Vaspyyy/prism/tools/glint/internal/render"
 )
 
 // With --json glint prints one envelope (prism's report): the listing as

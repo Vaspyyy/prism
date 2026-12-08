@@ -23,8 +23,8 @@ import (
 	"github.com/Vaspyyy/prism/repo"
 	"github.com/Vaspyyy/prism/report"
 	"github.com/Vaspyyy/prism/testcmd"
-	"github.com/Vaspyyy/prism/work"
 	"github.com/Vaspyyy/prism/tools/seek/internal/group"
+	"github.com/Vaspyyy/prism/work"
 )
 
 // layers are the parts of the context seek reads (its row in Prism's

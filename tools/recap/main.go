@@ -19,10 +19,10 @@ import (
 	"github.com/Vaspyyy/prism/ref"
 	prismrepo "github.com/Vaspyyy/prism/repo" // "repo" is the tests' helper
 	"github.com/Vaspyyy/prism/report"
-	"github.com/Vaspyyy/prism/work"
 	"github.com/Vaspyyy/prism/tools/recap/internal/analyze"
 	"github.com/Vaspyyy/prism/tools/recap/internal/gitx"
 	"github.com/Vaspyyy/prism/tools/recap/internal/render"
+	"github.com/Vaspyyy/prism/work"
 )
 
 const version = "0.4.5"
