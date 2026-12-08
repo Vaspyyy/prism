@@ -66,6 +66,7 @@ func TestC(t *testing.T) {
 	argv := []string{"go", "test", "-count=1", "-v", "./..."}
 	want := []string{"TestA/a+b(c)[1]|x.*", "TestA/bad", "TestA/bad#01", "TestA/outer/inner", "TestA/p/q", "TestA/with_space", "TestB/a+/in", "TestB/bad", "TestC/bad"}
 	allA := []string{"TestA", "TestA/ok", "TestA/bad", "TestA/bad#01", "TestA/with_space", "TestA/a+b(c)[1]|x.*", "TestA/p/q", "TestA/outer", "TestA/outer/inner", "TestA/outer/fine"}
+	goVer, _, _ := strings.Cut(strings.Fields(v)[0], "-X:")
 	for _, m := range []struct {
 		goVersion string
 		cases     []struct {
@@ -73,7 +74,7 @@ func TestC(t *testing.T) {
 			ran     []string // besides the printed ones
 		}
 	}{
-		{strings.Fields(v)[0], []struct {
+		{goVer, []struct {
 			printed []string
 			ran     []string
 		}{
