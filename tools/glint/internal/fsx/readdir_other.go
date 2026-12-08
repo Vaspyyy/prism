@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/Vaspyyy/glint/internal/regfile"
+	"github.com/Vaspyyy/prism/tools/glint/internal/regfile"
 )
 
 func readDirNative(dir string, opt Options) ([]*Entry, error) {

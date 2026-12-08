@@ -1,4 +1,4 @@
-package main
+package recap
 
 import (
 	"bufio"

@@ -10,11 +10,11 @@ import (
 	"sync"
 	"time"
 
-	projects "github.com/Vaspyyy/glint/internal/dash"
-	"github.com/Vaspyyy/glint/internal/git"
-	"github.com/Vaspyyy/glint/internal/regfile"
-	"github.com/Vaspyyy/glint/internal/textw"
-	"github.com/Vaspyyy/glint/internal/theme"
+	projects "github.com/Vaspyyy/prism/tools/glint/internal/dash"
+	"github.com/Vaspyyy/prism/tools/glint/internal/git"
+	"github.com/Vaspyyy/prism/tools/glint/internal/regfile"
+	"github.com/Vaspyyy/prism/tools/glint/internal/textw"
+	"github.com/Vaspyyy/prism/tools/glint/internal/theme"
 )
 
 // ------------------------------------------------------------------ history

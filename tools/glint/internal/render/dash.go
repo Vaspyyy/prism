@@ -7,10 +7,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Vaspyyy/glint/internal/dash"
-	"github.com/Vaspyyy/glint/internal/fsx"
-	"github.com/Vaspyyy/glint/internal/textw"
-	"github.com/Vaspyyy/glint/internal/theme"
+	"github.com/Vaspyyy/prism/tools/glint/internal/dash"
+	"github.com/Vaspyyy/prism/tools/glint/internal/fsx"
+	"github.com/Vaspyyy/prism/tools/glint/internal/textw"
+	"github.com/Vaspyyy/prism/tools/glint/internal/theme"
 )
 
 // Dashboard draws one row per project: what it is, its git state, how

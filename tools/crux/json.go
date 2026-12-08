@@ -1,4 +1,4 @@
-package main
+package crux
 
 import (
 	"strings"
@@ -6,9 +6,9 @@ import (
 	"github.com/Vaspyyy/prism/report"
 	"github.com/Vaspyyy/prism/work"
 
-	"github.com/Vaspyyy/crux/internal/digest"
-	"github.com/Vaspyyy/crux/internal/refs"
-	"github.com/Vaspyyy/crux/internal/render"
+	"github.com/Vaspyyy/prism/tools/crux/internal/digest"
+	"github.com/Vaspyyy/prism/tools/crux/internal/refs"
+	"github.com/Vaspyyy/prism/tools/crux/internal/render"
 )
 
 // result is a finished run as JSON: Prism's report.Crux (docs/output.md in

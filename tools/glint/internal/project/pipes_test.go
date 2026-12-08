@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/Vaspyyy/glint/internal/regfile/pipetest"
+	"github.com/Vaspyyy/prism/tools/glint/internal/regfile/pipetest"
 )
 
 // A folder can be swapped for a pipe after it was listed: its names are

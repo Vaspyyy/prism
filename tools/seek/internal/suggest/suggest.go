@@ -12,7 +12,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/Vaspyyy/seek/internal/search"
+	"github.com/Vaspyyy/prism/tools/seek/internal/search"
 )
 
 // Name is a suggested identifier.

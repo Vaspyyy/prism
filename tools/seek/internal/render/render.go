@@ -13,8 +13,8 @@ import (
 	"strings"
 
 	"github.com/Vaspyyy/prism/ref"
-	"github.com/Vaspyyy/seek/internal/group"
-	"github.com/Vaspyyy/seek/internal/search"
+	"github.com/Vaspyyy/prism/tools/seek/internal/group"
+	"github.com/Vaspyyy/prism/tools/seek/internal/search"
 )
 
 // Options control the output.

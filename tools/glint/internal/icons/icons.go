@@ -6,7 +6,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/Vaspyyy/glint/internal/theme"
+	"github.com/Vaspyyy/prism/tools/glint/internal/theme"
 )
 
 type Kind int

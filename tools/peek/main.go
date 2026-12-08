@@ -2,7 +2,7 @@
 // document, the fields of JSON Lines records, the columns of a CSV file, or
 // the errors, repeated lines and last lines of a log. A path drills into
 // JSON; a pattern or a line range narrows a log.
-package main
+package peek
 
 import (
 	"bufio"
@@ -34,11 +34,20 @@ type options struct {
 	plain     bool
 }
 
-func main() {
+// Run runs peek with the given arguments and returns its exit code.
+func Run(args []string) int {
 	out := bufio.NewWriterSize(os.Stdout, 64<<10)
-	code := run(os.Args[1:], os.Stdin, term.IsTerminal(int(os.Stdin.Fd())), out)
+	code := run(args, os.Stdin, term.IsTerminal(int(os.Stdin.Fd())), out)
 	out.Flush()
-	os.Exit(code)
+	return code
+}
+
+// RunTo runs peek writing to stdout (plain mode, no stdin) and returns its exit code.
+func RunTo(args []string, stdout io.Writer) int {
+	out := bufio.NewWriterSize(stdout, 64<<10)
+	code := run(args, bytes.NewReader(nil), true, out)
+	out.Flush()
+	return code
 }
 
 func run(args []string, stdin io.Reader, stdinTTY bool, out *bufio.Writer) int {

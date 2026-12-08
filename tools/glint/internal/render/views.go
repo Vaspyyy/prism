@@ -5,8 +5,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/Vaspyyy/glint/internal/fsx"
-	"github.com/Vaspyyy/glint/internal/theme"
+	"github.com/Vaspyyy/prism/tools/glint/internal/fsx"
+	"github.com/Vaspyyy/prism/tools/glint/internal/theme"
 )
 
 // Row is one output line. A nil E with Err set is an inline error (tree view).

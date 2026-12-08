@@ -22,7 +22,7 @@ import (
 	"github.com/Vaspyyy/prism/repo"
 	"github.com/Vaspyyy/prism/report"
 
-	"github.com/Vaspyyy/crux/internal/digest"
+	"github.com/Vaspyyy/prism/tools/crux/internal/digest"
 )
 
 const (

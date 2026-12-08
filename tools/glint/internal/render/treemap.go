@@ -9,9 +9,9 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/Vaspyyy/glint/internal/fsx"
-	"github.com/Vaspyyy/glint/internal/textw"
-	"github.com/Vaspyyy/glint/internal/theme"
+	"github.com/Vaspyyy/prism/tools/glint/internal/fsx"
+	"github.com/Vaspyyy/prism/tools/glint/internal/textw"
+	"github.com/Vaspyyy/prism/tools/glint/internal/theme"
 )
 
 // MapItem is one block of a treemap. E is nil for the "+N more" block.

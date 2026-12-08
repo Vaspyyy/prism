@@ -6,7 +6,7 @@ import (
 	"sort"
 	"sync"
 
-	"github.com/Vaspyyy/glint/internal/walk"
+	"github.com/Vaspyyy/prism/tools/glint/internal/walk"
 )
 
 // Regen describes a folder of regenerable build output or caches.

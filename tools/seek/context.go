@@ -1,4 +1,4 @@
-package main
+package seek
 
 // Context (Prism's docs/context.md): what changed in the working tree and
 // on this branch, the commit recap last showed (focus) and crux's last run.
@@ -24,7 +24,7 @@ import (
 	"github.com/Vaspyyy/prism/report"
 	"github.com/Vaspyyy/prism/testcmd"
 	"github.com/Vaspyyy/prism/work"
-	"github.com/Vaspyyy/seek/internal/group"
+	"github.com/Vaspyyy/prism/tools/seek/internal/group"
 )
 
 // layers are the parts of the context seek reads (its row in Prism's

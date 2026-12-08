@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Vaspyyy/glint/internal/regfile/pipetest"
+	"github.com/Vaspyyy/prism/tools/glint/internal/regfile/pipetest"
 )
 
 type flags map[string]string

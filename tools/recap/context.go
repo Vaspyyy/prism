@@ -1,4 +1,4 @@
-package main
+package recap
 
 import (
 	"fmt"
@@ -13,9 +13,9 @@ import (
 	prismrepo "github.com/Vaspyyy/prism/repo"
 	"github.com/Vaspyyy/prism/report"
 	"github.com/Vaspyyy/prism/work"
-	"github.com/Vaspyyy/recap/internal/analyze"
-	"github.com/Vaspyyy/recap/internal/gitx"
-	"github.com/Vaspyyy/recap/internal/render"
+	"github.com/Vaspyyy/prism/tools/recap/internal/analyze"
+	"github.com/Vaspyyy/prism/tools/recap/internal/gitx"
+	"github.com/Vaspyyy/prism/tools/recap/internal/render"
 )
 
 // Context, as Prism's docs/context.md describes it: recap reads the focus

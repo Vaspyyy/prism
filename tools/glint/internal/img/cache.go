@@ -13,7 +13,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/Vaspyyy/glint/internal/regfile"
+	"github.com/Vaspyyy/prism/tools/glint/internal/regfile"
 )
 
 func cacheHome() string {

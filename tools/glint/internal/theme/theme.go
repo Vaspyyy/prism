@@ -11,7 +11,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/Vaspyyy/glint/internal/regfile"
+	"github.com/Vaspyyy/prism/tools/glint/internal/regfile"
 )
 
 // Profile describes the terminal's color capability.

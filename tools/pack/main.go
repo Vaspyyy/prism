@@ -3,7 +3,7 @@
 // main definitions, the recent commits with the definitions they changed,
 // then every file in full. Lockfiles, vendored code, media, license texts
 // and binaries are left out, and the file says so.
-package main
+package pack
 
 import (
 	"crypto/sha256"
@@ -44,8 +44,14 @@ type options struct {
 	sources   []string
 }
 
-func main() {
-	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
+// Run runs pack with the given arguments and returns its exit code.
+func Run(args []string) int {
+	return run(args, os.Stdout, os.Stderr)
+}
+
+// RunTo runs pack writing stdout/stderr to the provided writers.
+func RunTo(args []string, stdout, stderr io.Writer) int {
+	return run(args, stdout, stderr)
 }
 
 func run(args []string, stdout, stderr io.Writer) int {

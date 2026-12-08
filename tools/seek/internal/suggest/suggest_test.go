@@ -15,7 +15,7 @@ import (
 	"testing"
 	"unicode"
 
-	"github.com/Vaspyyy/seek/internal/search"
+	"github.com/Vaspyyy/prism/tools/seek/internal/search"
 )
 
 // The reference: the plain way to find similar names, which Similar has

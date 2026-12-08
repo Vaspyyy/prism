@@ -7,7 +7,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/Vaspyyy/glint/internal/regfile"
+	"github.com/Vaspyyy/prism/tools/glint/internal/regfile"
 )
 
 const maxCommandsFile = 64 << 10

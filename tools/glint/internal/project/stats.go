@@ -8,10 +8,10 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/Vaspyyy/glint/internal/fsx"
-	"github.com/Vaspyyy/glint/internal/git"
-	"github.com/Vaspyyy/glint/internal/regfile"
-	"github.com/Vaspyyy/glint/internal/theme"
+	"github.com/Vaspyyy/prism/tools/glint/internal/fsx"
+	"github.com/Vaspyyy/prism/tools/glint/internal/git"
+	"github.com/Vaspyyy/prism/tools/glint/internal/regfile"
+	"github.com/Vaspyyy/prism/tools/glint/internal/theme"
 )
 
 type Lang struct {

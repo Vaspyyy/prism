@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Vaspyyy/glint/internal/regfile/pipetest"
+	"github.com/Vaspyyy/prism/tools/glint/internal/regfile/pipetest"
 )
 
 // A link that turns from a file into a pipe while Open looks at it doesn't

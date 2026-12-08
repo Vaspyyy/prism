@@ -1,4 +1,4 @@
-package main
+package splice
 
 // A case for each defect the first reviews of splice 0.1.0 found (Opus 5.5,
 // Sonnet 5.5 and GPT-6.1 Terra, 2026-11-13).

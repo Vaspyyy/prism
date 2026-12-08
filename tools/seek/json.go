@@ -1,4 +1,4 @@
-package main
+package seek
 
 // --json prints one JSON document per run instead of the text: Prism's
 // envelope (docs/output.md) with a report.Seek as its result, also on
@@ -42,9 +42,9 @@ import (
 	"github.com/Vaspyyy/prism/repo"
 	"github.com/Vaspyyy/prism/report"
 	"github.com/Vaspyyy/prism/work"
-	"github.com/Vaspyyy/seek/internal/group"
-	"github.com/Vaspyyy/seek/internal/render"
-	"github.com/Vaspyyy/seek/internal/search"
+	"github.com/Vaspyyy/prism/tools/seek/internal/group"
+	"github.com/Vaspyyy/prism/tools/seek/internal/render"
+	"github.com/Vaspyyy/prism/tools/seek/internal/search"
 )
 
 // maxItems caps each list in the JSON (a variable so tests can lower it).

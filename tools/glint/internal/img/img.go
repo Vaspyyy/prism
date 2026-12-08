@@ -17,7 +17,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/Vaspyyy/glint/internal/regfile"
+	"github.com/Vaspyyy/prism/tools/glint/internal/regfile"
 	_ "golang.org/x/image/bmp"
 	_ "golang.org/x/image/tiff"
 	_ "golang.org/x/image/webp"

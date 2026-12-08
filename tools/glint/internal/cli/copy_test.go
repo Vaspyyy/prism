@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Vaspyyy/glint/internal/clip"
+	"github.com/Vaspyyy/prism/tools/glint/internal/clip"
 )
 
 // desktop gives a test a Wayland session whose tools are stand-ins that

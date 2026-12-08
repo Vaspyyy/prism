@@ -1,4 +1,4 @@
-package main
+package crux
 
 import (
 	"encoding/json"
@@ -13,9 +13,9 @@ import (
 	"github.com/Vaspyyy/prism/ref"
 	"github.com/Vaspyyy/prism/report"
 
-	"github.com/Vaspyyy/crux/internal/digest"
-	"github.com/Vaspyyy/crux/internal/refs"
-	"github.com/Vaspyyy/crux/internal/render"
+	"github.com/Vaspyyy/prism/tools/crux/internal/digest"
+	"github.com/Vaspyyy/prism/tools/crux/internal/refs"
+	"github.com/Vaspyyy/prism/tools/crux/internal/render"
 )
 
 // The JSON tests run crux on the refs fixtures (real output of go, g++ and

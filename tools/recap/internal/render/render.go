@@ -8,7 +8,7 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/Vaspyyy/recap/internal/analyze"
+	"github.com/Vaspyyy/prism/tools/recap/internal/analyze"
 )
 
 type pal struct{ red, green, yellow, blue, cyan, bold, faint, reset string }

@@ -1,4 +1,4 @@
-package main
+package crux
 
 import (
 	"os/exec"
@@ -12,8 +12,8 @@ import (
 	"github.com/Vaspyyy/prism/report"
 	"github.com/Vaspyyy/prism/testcmd"
 
-	"github.com/Vaspyyy/crux/internal/digest"
-	"github.com/Vaspyyy/crux/internal/refs"
+	"github.com/Vaspyyy/prism/tools/crux/internal/digest"
+	"github.com/Vaspyyy/prism/tools/crux/internal/refs"
 )
 
 // repoFixture writes files to a new git repository, commits them and

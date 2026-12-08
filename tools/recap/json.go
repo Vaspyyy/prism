@@ -1,4 +1,4 @@
-package main
+package recap
 
 import (
 	"fmt"
@@ -7,8 +7,8 @@ import (
 	"github.com/Vaspyyy/prism/outline"
 	"github.com/Vaspyyy/prism/ref"
 	"github.com/Vaspyyy/prism/report"
-	"github.com/Vaspyyy/recap/internal/analyze"
-	"github.com/Vaspyyy/recap/internal/gitx"
+	"github.com/Vaspyyy/prism/tools/recap/internal/analyze"
+	"github.com/Vaspyyy/prism/tools/recap/internal/gitx"
 )
 
 // --json prints what the text reports as Prism's report.Recap

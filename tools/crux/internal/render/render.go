@@ -11,7 +11,7 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/Vaspyyy/crux/internal/digest"
+	"github.com/Vaspyyy/prism/tools/crux/internal/digest"
 )
 
 type Run struct {

@@ -5,9 +5,9 @@ import (
 	"io"
 	"strings"
 
-	"github.com/Vaspyyy/glint/internal/config"
-	"github.com/Vaspyyy/glint/internal/textw"
-	"github.com/Vaspyyy/glint/internal/theme"
+	"github.com/Vaspyyy/prism/tools/glint/internal/config"
+	"github.com/Vaspyyy/prism/tools/glint/internal/textw"
+	"github.com/Vaspyyy/prism/tools/glint/internal/theme"
 )
 
 var helpGroups = []struct {

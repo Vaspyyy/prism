@@ -6,10 +6,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Vaspyyy/glint/internal/fsx"
-	"github.com/Vaspyyy/glint/internal/render"
-	"github.com/Vaspyyy/glint/internal/textw"
-	"github.com/Vaspyyy/glint/internal/theme"
+	"github.com/Vaspyyy/prism/tools/glint/internal/fsx"
+	"github.com/Vaspyyy/prism/tools/glint/internal/render"
+	"github.com/Vaspyyy/prism/tools/glint/internal/textw"
+	"github.com/Vaspyyy/prism/tools/glint/internal/theme"
 )
 
 type mapState struct {

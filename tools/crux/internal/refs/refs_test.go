@@ -9,8 +9,8 @@ import (
 
 	"github.com/Vaspyyy/prism/repo"
 
-	"github.com/Vaspyyy/crux/internal/digest"
-	"github.com/Vaspyyy/crux/internal/render"
+	"github.com/Vaspyyy/prism/tools/crux/internal/digest"
+	"github.com/Vaspyyy/prism/tools/crux/internal/render"
 )
 
 // The fixtures are real output of go, g++, pytest and cargo, run in

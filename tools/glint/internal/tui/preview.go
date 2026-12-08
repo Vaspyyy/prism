@@ -10,14 +10,14 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/Vaspyyy/glint/internal/fsx"
-	"github.com/Vaspyyy/glint/internal/img"
-	"github.com/Vaspyyy/glint/internal/peek"
-	"github.com/Vaspyyy/glint/internal/project"
-	"github.com/Vaspyyy/glint/internal/regfile"
-	"github.com/Vaspyyy/glint/internal/render"
-	"github.com/Vaspyyy/glint/internal/textw"
-	"github.com/Vaspyyy/glint/internal/theme"
+	"github.com/Vaspyyy/prism/tools/glint/internal/fsx"
+	"github.com/Vaspyyy/prism/tools/glint/internal/img"
+	"github.com/Vaspyyy/prism/tools/glint/internal/peek"
+	"github.com/Vaspyyy/prism/tools/glint/internal/project"
+	"github.com/Vaspyyy/prism/tools/glint/internal/regfile"
+	"github.com/Vaspyyy/prism/tools/glint/internal/render"
+	"github.com/Vaspyyy/prism/tools/glint/internal/textw"
+	"github.com/Vaspyyy/prism/tools/glint/internal/theme"
 )
 
 // preview builds the right-hand pane lines for e, w×h cells.

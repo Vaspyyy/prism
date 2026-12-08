@@ -10,9 +10,9 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/Vaspyyy/glint/internal/git"
-	"github.com/Vaspyyy/glint/internal/theme"
-	"github.com/Vaspyyy/glint/internal/walk"
+	"github.com/Vaspyyy/prism/tools/glint/internal/git"
+	"github.com/Vaspyyy/prism/tools/glint/internal/theme"
+	"github.com/Vaspyyy/prism/tools/glint/internal/walk"
 )
 
 type SysInfo struct {

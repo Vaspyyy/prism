@@ -1,4 +1,4 @@
-package main
+package crux
 
 import (
 	"path/filepath"
@@ -10,8 +10,8 @@ import (
 	"github.com/Vaspyyy/prism/report"
 	"github.com/Vaspyyy/prism/testcmd"
 
-	"github.com/Vaspyyy/crux/internal/digest"
-	"github.com/Vaspyyy/crux/internal/refs"
+	"github.com/Vaspyyy/prism/tools/crux/internal/digest"
+	"github.com/Vaspyyy/prism/tools/crux/internal/refs"
 )
 
 // maxRerun is how many failures a rerun suggestion takes on at most.

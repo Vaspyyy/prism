@@ -2,7 +2,7 @@
 // one before it writes anything, refuses a block whose old text is missing
 // or occurs more than once (saying where the nearest match differs, or
 // listing every occurrence as a ref), and reports what changed by symbol.
-package main
+package splice
 
 import (
 	"bufio"
@@ -26,13 +26,14 @@ type options struct {
 	not              []string // --not: places a rename leaves alone
 }
 
-func main() {
+// Run runs splice with the given arguments and returns its exit code.
+func Run(args []string) int {
 	out := bufio.NewWriterSize(os.Stdout, 64<<10)
 	stdinTTY := term.IsTerminal(int(os.Stdin.Fd()))
 	tty := term.IsTerminal(int(os.Stdout.Fd()))
-	code := run(os.Args[1:], os.Stdin, stdinTTY, out, tty)
+	code := run(args, os.Stdin, stdinTTY, out, tty)
 	out.Flush()
-	os.Exit(code)
+	return code
 }
 
 func run(args []string, stdin io.Reader, stdinTTY bool, out *bufio.Writer, tty bool) int {

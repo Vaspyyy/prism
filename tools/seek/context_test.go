@@ -1,4 +1,4 @@
-package main
+package seek
 
 import (
 	"bufio"
@@ -18,8 +18,8 @@ import (
 	"github.com/Vaspyyy/prism/repo"
 	"github.com/Vaspyyy/prism/report"
 	"github.com/Vaspyyy/prism/work"
-	"github.com/Vaspyyy/seek/internal/group"
-	"github.com/Vaspyyy/seek/internal/search"
+	"github.com/Vaspyyy/prism/tools/seek/internal/group"
+	"github.com/Vaspyyy/prism/tools/seek/internal/search"
 )
 
 // withContext turns context back on for a test (TestMain turns it off),

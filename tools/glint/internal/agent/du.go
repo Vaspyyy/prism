@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Vaspyyy/glint/internal/walk"
+	"github.com/Vaspyyy/prism/tools/glint/internal/walk"
 )
 
 // folders whose contents a build or package manager can recreate

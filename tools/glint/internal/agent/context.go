@@ -8,7 +8,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/Vaspyyy/glint/internal/git"
+	"github.com/Vaspyyy/prism/tools/glint/internal/git"
 	"github.com/Vaspyyy/prism/changes"
 	"github.com/Vaspyyy/prism/repo"
 	"github.com/Vaspyyy/prism/work"

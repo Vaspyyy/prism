@@ -1,4 +1,4 @@
-package main
+package seek
 
 // A ref as PATTERN ("internal/files/files.go:List", "files.go:match",
 // "main.go:104") shows that definition, then the hits of its name
@@ -21,10 +21,10 @@ import (
 	"github.com/Vaspyyy/prism/repo"
 	"github.com/Vaspyyy/prism/report"
 	"github.com/Vaspyyy/prism/work"
-	"github.com/Vaspyyy/seek/internal/files"
-	"github.com/Vaspyyy/seek/internal/group"
-	"github.com/Vaspyyy/seek/internal/render"
-	"github.com/Vaspyyy/seek/internal/search"
+	"github.com/Vaspyyy/prism/tools/seek/internal/files"
+	"github.com/Vaspyyy/prism/tools/seek/internal/group"
+	"github.com/Vaspyyy/prism/tools/seek/internal/render"
+	"github.com/Vaspyyy/prism/tools/seek/internal/search"
 )
 
 // refPattern is a pattern read as a ref: the ref and the files its path

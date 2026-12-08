@@ -1,7 +1,7 @@
 // seek is a code search for people and AI coding agents: hits grouped by
 // the function, class or section that contains them, labelled as
 // definition, assignment, import, comment and so on, within a line budget.
-package main
+package seek
 
 import (
 	"bufio"
@@ -22,11 +22,11 @@ import (
 	"github.com/Vaspyyy/prism/repo"
 	"github.com/Vaspyyy/prism/report"
 	"github.com/Vaspyyy/prism/work"
-	"github.com/Vaspyyy/seek/internal/files"
-	"github.com/Vaspyyy/seek/internal/group"
-	"github.com/Vaspyyy/seek/internal/render"
-	"github.com/Vaspyyy/seek/internal/search"
-	"github.com/Vaspyyy/seek/internal/suggest"
+	"github.com/Vaspyyy/prism/tools/seek/internal/files"
+	"github.com/Vaspyyy/prism/tools/seek/internal/group"
+	"github.com/Vaspyyy/prism/tools/seek/internal/render"
+	"github.com/Vaspyyy/prism/tools/seek/internal/search"
+	"github.com/Vaspyyy/prism/tools/seek/internal/suggest"
 	"golang.org/x/term"
 )
 
@@ -47,11 +47,12 @@ type options struct {
 	noContext                  bool // --no-context
 }
 
-func main() {
+// Run runs seek with the given arguments and returns its exit code.
+func Run(args []string) int {
 	out := bufio.NewWriterSize(os.Stdout, 64<<10)
-	code := run(os.Args[1:], out, os.Stderr, term.IsTerminal(int(os.Stdout.Fd())))
+	code := run(args, out, os.Stderr, term.IsTerminal(int(os.Stdout.Fd())))
 	out.Flush()
-	os.Exit(code)
+	return code
 }
 
 func run(args []string, out *bufio.Writer, errw io.Writer, tty bool) int {

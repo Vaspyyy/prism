@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Vaspyyy/glint/internal/regfile/pipetest"
+	"github.com/Vaspyyy/prism/tools/glint/internal/regfile/pipetest"
 )
 
 // A file that someone holds a lease on (Samba does) refuses an open that

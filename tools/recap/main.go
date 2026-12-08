@@ -1,7 +1,7 @@
 // recap summarises a git diff by symbol: which functions, types and
 // sections changed, were added, removed, renamed or moved, instead of raw
 // hunks.
-package main
+package recap
 
 import (
 	"bufio"
@@ -20,9 +20,9 @@ import (
 	prismrepo "github.com/Vaspyyy/prism/repo" // "repo" is the tests' helper
 	"github.com/Vaspyyy/prism/report"
 	"github.com/Vaspyyy/prism/work"
-	"github.com/Vaspyyy/recap/internal/analyze"
-	"github.com/Vaspyyy/recap/internal/gitx"
-	"github.com/Vaspyyy/recap/internal/render"
+	"github.com/Vaspyyy/prism/tools/recap/internal/analyze"
+	"github.com/Vaspyyy/prism/tools/recap/internal/gitx"
+	"github.com/Vaspyyy/prism/tools/recap/internal/render"
 )
 
 const version = "0.4.5"
@@ -38,7 +38,8 @@ type opts struct {
 	sub                               string // "", "log" or "show"
 }
 
-func main() { os.Exit(run(os.Args[1:])) }
+// Run runs recap with the given arguments and returns its exit code.
+func Run(args []string) int { return run(args) }
 
 // failure is why a run failed: printed to stderr, or with --json as the
 // envelope's error.

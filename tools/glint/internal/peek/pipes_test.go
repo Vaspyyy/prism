@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Vaspyyy/glint/internal/fsx"
-	"github.com/Vaspyyy/glint/internal/regfile/pipetest"
+	"github.com/Vaspyyy/prism/tools/glint/internal/fsx"
+	"github.com/Vaspyyy/prism/tools/glint/internal/regfile/pipetest"
 )
 
 // Each reader is given a pipe and a link to one directly, as it would get

@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Vaspyyy/glint/internal/fsx"
-	"github.com/Vaspyyy/glint/internal/git"
+	"github.com/Vaspyyy/prism/tools/glint/internal/fsx"
+	"github.com/Vaspyyy/prism/tools/glint/internal/git"
 	"github.com/Vaspyyy/prism/report"
 )
 

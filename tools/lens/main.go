@@ -3,7 +3,7 @@
 // transparent, the area drawn on and its main colors; what changed between
 // two images and one crop for both; and a sound's length, levels, loudness,
 // silence at the ends and a text waveform.
-package main
+package lens
 
 import (
 	"bufio"
@@ -33,11 +33,12 @@ type options struct {
 	plain   bool
 }
 
-func main() {
+// Run runs lens with the given arguments and returns its exit code.
+func Run(args []string) int {
 	out := bufio.NewWriterSize(os.Stdout, 64<<10)
-	code := run(os.Args[1:], out)
+	code := run(args, out)
 	out.Flush()
-	os.Exit(code)
+	return code
 }
 
 func run(args []string, out *bufio.Writer) int {

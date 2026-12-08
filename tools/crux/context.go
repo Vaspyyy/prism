@@ -1,4 +1,4 @@
-package main
+package crux
 
 // What crux does with Prism's context (docs/context.md in Prism): it reads
 // what changed and the focus recap last showed, marks the symbols errors
@@ -16,8 +16,8 @@ import (
 	"github.com/Vaspyyy/prism/report"
 	"github.com/Vaspyyy/prism/work"
 
-	"github.com/Vaspyyy/crux/internal/digest"
-	"github.com/Vaspyyy/crux/internal/refs"
+	"github.com/Vaspyyy/prism/tools/crux/internal/digest"
+	"github.com/Vaspyyy/prism/tools/crux/internal/refs"
 )
 
 const (

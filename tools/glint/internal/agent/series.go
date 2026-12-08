@@ -4,7 +4,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/Vaspyyy/glint/internal/git"
+	"github.com/Vaspyyy/prism/tools/glint/internal/git"
 )
 
 // Runs of near-identical entries (frame_001.png … frame_240.png, base-1.txt …

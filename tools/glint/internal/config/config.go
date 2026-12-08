@@ -10,8 +10,8 @@ import (
 	"path/filepath"
 	"sort"
 
-	"github.com/Vaspyyy/glint/internal/regfile"
-	"github.com/Vaspyyy/glint/internal/theme"
+	"github.com/Vaspyyy/prism/tools/glint/internal/regfile"
+	"github.com/Vaspyyy/prism/tools/glint/internal/theme"
 )
 
 func Path() string {

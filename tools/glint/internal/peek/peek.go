@@ -18,11 +18,11 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Vaspyyy/glint/internal/fsx"
-	"github.com/Vaspyyy/glint/internal/img"
-	"github.com/Vaspyyy/glint/internal/project"
-	"github.com/Vaspyyy/glint/internal/regfile"
-	"github.com/Vaspyyy/glint/internal/theme"
+	"github.com/Vaspyyy/prism/tools/glint/internal/fsx"
+	"github.com/Vaspyyy/prism/tools/glint/internal/img"
+	"github.com/Vaspyyy/prism/tools/glint/internal/project"
+	"github.com/Vaspyyy/prism/tools/glint/internal/regfile"
+	"github.com/Vaspyyy/prism/tools/glint/internal/theme"
 )
 
 // Compute fills e.Peek for every entry, in parallel.

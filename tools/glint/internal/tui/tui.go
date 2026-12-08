@@ -22,12 +22,12 @@ import (
 
 	"golang.org/x/term"
 
-	"github.com/Vaspyyy/glint/internal/fsx"
-	"github.com/Vaspyyy/glint/internal/git"
-	"github.com/Vaspyyy/glint/internal/img"
-	"github.com/Vaspyyy/glint/internal/render"
-	"github.com/Vaspyyy/glint/internal/textw"
-	"github.com/Vaspyyy/glint/internal/theme"
+	"github.com/Vaspyyy/prism/tools/glint/internal/fsx"
+	"github.com/Vaspyyy/prism/tools/glint/internal/git"
+	"github.com/Vaspyyy/prism/tools/glint/internal/img"
+	"github.com/Vaspyyy/prism/tools/glint/internal/render"
+	"github.com/Vaspyyy/prism/tools/glint/internal/textw"
+	"github.com/Vaspyyy/prism/tools/glint/internal/theme"
 )
 
 type Options struct {

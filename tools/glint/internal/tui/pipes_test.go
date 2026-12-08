@@ -10,10 +10,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Vaspyyy/glint/internal/fsx"
-	"github.com/Vaspyyy/glint/internal/regfile/pipetest"
-	"github.com/Vaspyyy/glint/internal/render"
-	"github.com/Vaspyyy/glint/internal/theme"
+	"github.com/Vaspyyy/prism/tools/glint/internal/fsx"
+	"github.com/Vaspyyy/prism/tools/glint/internal/regfile/pipetest"
+	"github.com/Vaspyyy/prism/tools/glint/internal/render"
+	"github.com/Vaspyyy/prism/tools/glint/internal/theme"
 )
 
 func TestPreviewsLeavePipesAlone(t *testing.T) {

@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Vaspyyy/glint/internal/regfile/pipetest"
+	"github.com/Vaspyyy/prism/tools/glint/internal/regfile/pipetest"
 )
 
 // Opening a named pipe to read it waits until something writes to it. A

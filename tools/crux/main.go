@@ -1,7 +1,7 @@
 // crux runs a build, test or lint command and shows only what matters:
 // the verdict, the counts, and the errors and failures with their locations.
 // The full output is kept in a log file.
-package main
+package crux
 
 import (
 	"fmt"
@@ -18,11 +18,11 @@ import (
 	"github.com/Vaspyyy/prism/work"
 	"golang.org/x/term"
 
-	"github.com/Vaspyyy/crux/internal/digest"
-	"github.com/Vaspyyy/crux/internal/logstore"
-	"github.com/Vaspyyy/crux/internal/refs"
-	"github.com/Vaspyyy/crux/internal/render"
-	"github.com/Vaspyyy/crux/internal/runner"
+	"github.com/Vaspyyy/prism/tools/crux/internal/digest"
+	"github.com/Vaspyyy/prism/tools/crux/internal/logstore"
+	"github.com/Vaspyyy/prism/tools/crux/internal/refs"
+	"github.com/Vaspyyy/prism/tools/crux/internal/render"
+	"github.com/Vaspyyy/prism/tools/crux/internal/runner"
 )
 
 const version = "0.8.1"
@@ -40,7 +40,8 @@ type opts struct {
 	args       []string // crux's arguments as given, for the JSON envelope
 }
 
-func main() { os.Exit(run(os.Args[1:])) }
+// Run runs crux with the given arguments and returns its exit code.
+func Run(args []string) int { return run(args) }
 
 func run(args []string) int {
 	o := opts{budget: 60, args: args}

@@ -21,11 +21,11 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/Vaspyyy/glint/internal/fsx"
-	"github.com/Vaspyyy/glint/internal/git"
-	"github.com/Vaspyyy/glint/internal/img"
-	"github.com/Vaspyyy/glint/internal/project"
-	"github.com/Vaspyyy/glint/internal/regfile"
+	"github.com/Vaspyyy/prism/tools/glint/internal/fsx"
+	"github.com/Vaspyyy/prism/tools/glint/internal/git"
+	"github.com/Vaspyyy/prism/tools/glint/internal/img"
+	"github.com/Vaspyyy/prism/tools/glint/internal/project"
+	"github.com/Vaspyyy/prism/tools/glint/internal/regfile"
 	"github.com/Vaspyyy/prism/repo"
 	"github.com/Vaspyyy/prism/work"
 )

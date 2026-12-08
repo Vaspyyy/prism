@@ -1,11 +1,10 @@
-package main
+package glint
 
 import (
-	"os"
-
-	"github.com/Vaspyyy/glint/internal/cli"
+	"github.com/Vaspyyy/prism/tools/glint/internal/cli"
 )
 
-func main() {
-	os.Exit(cli.Run(os.Args[1:]))
+// Run runs glint with the given arguments and returns its exit code.
+func Run(args []string) int {
+	return cli.Run(args)
 }

@@ -3,7 +3,7 @@ package render
 import (
 	"io/fs"
 
-	"github.com/Vaspyyy/glint/internal/fsx"
+	"github.com/Vaspyyy/prism/tools/glint/internal/fsx"
 	"github.com/Vaspyyy/prism/report"
 )
 

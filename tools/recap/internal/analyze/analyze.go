@@ -13,7 +13,7 @@ import (
 
 	"github.com/Vaspyyy/prism/outline"
 	"github.com/Vaspyyy/prism/ref"
-	"github.com/Vaspyyy/recap/internal/gitx"
+	"github.com/Vaspyyy/prism/tools/recap/internal/gitx"
 )
 
 // Change is something that happened to one symbol.

@@ -5,7 +5,7 @@ package img
 import (
 	"testing"
 
-	"github.com/Vaspyyy/glint/internal/regfile/pipetest"
+	"github.com/Vaspyyy/prism/tools/glint/internal/regfile/pipetest"
 )
 
 func TestImagesLeavePipesAlone(t *testing.T) {

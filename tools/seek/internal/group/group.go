@@ -11,7 +11,7 @@ import (
 
 	"github.com/Vaspyyy/prism/outline"
 	"github.com/Vaspyyy/prism/ref"
-	"github.com/Vaspyyy/seek/internal/search"
+	"github.com/Vaspyyy/prism/tools/seek/internal/search"
 )
 
 // Hit is a matching line with what kind of occurrence it is ("" for a

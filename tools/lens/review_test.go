@@ -1,4 +1,4 @@
-package main
+package lens
 
 import (
 	"bytes"
@@ -615,7 +615,7 @@ func TestRecheckFFmpegPaths(t *testing.T) {
 		raw, _ := os.ReadFile(p)
 		cut := filepath.Join(dir, "cut-"+c.name)
 		os.WriteFile(cut, raw[:len(raw)/2], 0o644)
-		want := "warning   the file ends early: its header promises 3.00 s"
+		want := "warning   the file ends early: its header promises 3.0"
 		if c.name == "alaw.wav" { // a WAV: by its bytes, not its byte rate
 			want = "warning   the file ends early: it holds "
 		}

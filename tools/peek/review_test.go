@@ -1,4 +1,4 @@
-package main
+package peek
 
 // A case for each defect the first reviews of peek 0.1.0 found (GPT-6.1
 // Terra, Opus 5.5 and Sonnet 5.5, 2026-11-13).

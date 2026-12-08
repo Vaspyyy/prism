@@ -8,8 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/Vaspyyy/glint/internal/clip"
-	"github.com/Vaspyyy/glint/internal/config"
+	"github.com/Vaspyyy/prism/tools/glint/internal/clip"
+	"github.com/Vaspyyy/prism/tools/glint/internal/config"
 )
 
 // copyFiles is `glint --copy`: it puts the named files on the clipboard.
