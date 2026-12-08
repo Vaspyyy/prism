@@ -29,7 +29,7 @@ const version = "0.4.5"
 
 type opts struct {
 	staged, patch, agent, noUntracked bool
-	json, noContext                   bool
+	json, noContext, impact           bool
 	show                              string
 	showSet                           bool
 	budget, n                         int
@@ -141,6 +141,8 @@ func parse(args []string) (*opts, int, string) {
 			o.noUntracked = true
 		case a == "--no-context":
 			o.noContext = true
+		case a == "--impact":
+			o.impact = true
 		case (a == "--show" || strings.HasPrefix(a, "--show=")) && o.showSet:
 			msg = "--show takes one target; run it once per symbol"
 		case a == "--show":
@@ -341,6 +343,15 @@ func run(args []string) int {
 			return c.fail(failed(err.Error()))
 		}
 		return c.show(top, o, view{comp, commit, files, contents}, info, showRef, color)
+	}
+	if o.impact {
+		info, err := c.detect()
+		if err != nil {
+			return c.fail(failed(err.Error()))
+		}
+		code := c.runImpact(info, comp, files, color)
+		c.setFocus(o, comp, commit, files)
+		return code
 	}
 	var overview string // planned with the next: lines, which can only take room from detail
 	if len(files) > 0 {
