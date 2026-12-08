@@ -172,6 +172,10 @@ type lang struct {
 	asi bool
 	// a /* in a comment opens another, which has its own */
 	nests bool
+	// Scala 3 braceless blocks (`object M:`, `class C:`, `trait T:`, `enum E:`)
+	scala3 bool
+	// C/C++ constructor brace initializer lists (`: a{1}`, `, b{2}`) precede the body `{`
+	cppInit bool
 }
 
 var (
@@ -180,7 +184,7 @@ var (
 		r("", `^(type) (\w+)`),
 	)
 	rustRules = rs(
-		r("", `^\s*(?:pub(?:\([^)]*\))? )?(?:async )?(?:unsafe )?(?:const )?(fn|struct|enum|trait|mod|type|union|static|macro_rules!) (\w+)`),
+		r("", `^\s*(?:#\[[^\]]*\]\s*)*(?:pub(?:\([^)]*\))? )?(?:async )?(?:unsafe )?(?:const )?(fn|struct|enum|trait|mod|type|union|static|macro_rules!) (\w+)`),
 		// also impls nested in mod tests or a function; tuple and array types
 		// and { N } in the generics. The header ends in a name or a bracket:
 		// impl X for Y; is a macro's, and impl Fn(u8), and impl Iterator<
@@ -196,7 +200,7 @@ var (
 		// also nested declarations (helpers inside a factory function)
 		r("function", `^\s*(?:export |return )?(?:default )?(?:async )?function(?:\s*\*\s*|\s+)(\w+)`),
 		r("", `^(?:export )?(?:default )?(?:abstract )?(class|interface|enum|type) (\w+)`),
-		r("const", `^\s*(?:export )?(?:const|let|var) (\w+)\s*(?::[^=]+)?=\s*(?:async\s*)?(?:\([^)]*\)|\w+)\s*(?::[^=]+)?=>`),
+		r("const", `^\s*(?:export )?(?:const|let|var) (\w+)\s*(?::[^=]+)?=\s*(?:async\s*)?(?:<[^<>]*>\s*)?(?:\([^)]*\)|\w+)\s*(?::[^=]+)?=>`),
 		r("method", `^(?:  |    |\t)(?:public |private |protected |static |async |readonly |override |get |set )*\*?(\w+)\s*\([^)]*\)\s*(?::[^{]+)?\{\s*$`),
 		// a function assigned to a property (worker.onmessage = (e) => {…}), and
 		// an arrow function with a block body as an object property (set: (v) => {)
@@ -210,11 +214,13 @@ var (
 		// list, then either the end of the line or the opening brace
 		r("func", `^(?:[A-Za-z_][\w:<>,]*[\s*&]+)+([A-Za-z_][\w:~]*)\s*\([^;{}]*\)\s*(?:const\s*)?(?:\{.*)?$`),
 		r("func", `^(?:[A-Za-z_][\w:<>,]*[\s*&]+)+([A-Za-z_][\w:~]*)\s*\([^;{})]*,\s*$`),
+		// C++ out-of-line constructor/destructor (`Foo::Foo(...) : a{1}` or `Foo::~Foo()`)
+		r("func", `^([A-Za-z_]\w*::[~]?[A-Za-z_]\w*)\s*\([^;{}]*\)\s*(?::.*|\{.*)?$`),
 	)
 	javaRules = rs(
 		r("enum", `^\s{0,4}(?:public |private |protected |internal )*enum class (\w+)`), // Kotlin's, before Java's enum Name
-		r("", `^\s{0,4}(?:public |private |protected |internal |abstract |final |sealed |data |open |static |inner |value |annotation |fun )*(class|interface|enum|record|object) (\w+)`),
-		r("fun", `^\s{0,4}(?:public |private |protected |internal |override |suspend |inline |open |abstract |final |operator |infix |tailrec )*fun (?:<[^>]*> )?(?:\w+\.)?(\w+)`),
+		r("", `^\s{0,4}(?:public |private |protected |internal |abstract |final |sealed |data |open |static |inner |value |annotation |fun |case )*(class|interface|trait|enum|record|object) (\w+)`),
+		r("fun", `^\s{0,4}(?:public |private |protected |internal |override |suspend |inline |open |abstract |final |operator |infix |tailrec )*fun (?:<[^>]*> )?(?:\w+\.)?(?:`+"`"+`([^`+"`"+`]+)`+"`"+`|(\w+))`),
 		r("method", `^    (?:public |private |protected |static |final |synchronized |abstract )+[\w<>\[\], ]+ (\w+)\s*\(`),
 	)
 	gdRules = rs(
@@ -235,14 +241,15 @@ var (
 )
 
 var (
-	goLang   = lang{rules: goRules, sameLine: true, noSemi: true}
-	rustLang = lang{rules: rustRules}
-	pyLang   = lang{rules: pyRules, style: indent}
-	jsLang   = lang{rules: jsRules, noSemi: true, deeper: true, asi: true}
-	cLang    = lang{rules: cRules}
-	javaLang = lang{rules: javaRules}
-	ktLang   = lang{rules: javaRules, sameLine: true, noSemi: true, deeper: true, nests: true} // Scala too
-	gdLang   = lang{rules: gdRules, style: indent}
+	goLang    = lang{rules: goRules, sameLine: true, noSemi: true}
+	rustLang  = lang{rules: rustRules}
+	pyLang    = lang{rules: pyRules, style: indent}
+	jsLang    = lang{rules: jsRules, noSemi: true, deeper: true, asi: true}
+	cLang     = lang{rules: cRules, cppInit: true}
+	javaLang  = lang{rules: javaRules}
+	ktLang    = lang{rules: javaRules, sameLine: true, noSemi: true, deeper: true, nests: true}
+	scalaLang = lang{rules: javaRules, sameLine: true, noSemi: true, deeper: true, nests: true, scala3: true}
+	gdLang    = lang{rules: gdRules, style: indent}
 	shLang   = lang{rules: shRules}
 	luaLang  = lang{rules: luaRules, style: keyword}
 	rbLang   = lang{rules: rbRules, style: keyword}
@@ -255,7 +262,7 @@ var langByExt = map[string]*lang{
 	"js": &jsLang, "mjs": &jsLang, "cjs": &jsLang, "ts": &jsLang, "tsx": &jsLang, "jsx": &jsLang, "mts": &jsLang,
 	"svelte": &jsLang, "vue": &jsLang,
 	"c": &cLang, "h": &cLang, "cc": &cLang, "cpp": &cLang, "cxx": &cLang, "hpp": &cLang, "hh": &cLang,
-	"java": &javaLang, "kt": &ktLang, "kts": &ktLang, "cs": &javaLang, "scala": &ktLang,
+	"java": &javaLang, "kt": &ktLang, "kts": &ktLang, "cs": &javaLang, "scala": &scalaLang,
 	"gd": &gdLang, "sh": &shLang, "bash": &shLang, "zsh": &shLang,
 	"lua": &luaLang, "rb": &rbLang, "md": &mdLang, "markdown": &mdLang,
 	"rig": &rigLang,
@@ -374,7 +381,13 @@ func parse(name string, data []byte, limit int, keepText bool) []Symbol {
 			if m == nil {
 				continue
 			}
-			kind, name := ru.kind, m[len(m)-1]
+			kind, name := ru.kind, ""
+			for gi := len(m) - 1; gi >= 1; gi-- {
+				if m[gi] != "" {
+					name = m[gi]
+					break
+				}
+			}
 			if kind == "" && len(m) >= 3 {
 				kind = m[1]
 			}
@@ -383,6 +396,9 @@ func parse(name string, data []byte, limit int, keepText bool) []Symbol {
 			}
 			if md {
 				kind = "h" + string(rune('0'+len(m[1])))
+			}
+			if lg == &jsLang && kind == "method" && !validJSMethodLine(line) {
+				continue
 			}
 			if isNoise(name) {
 				break
@@ -393,6 +409,15 @@ func parse(name string, data []byte, limit int, keepText bool) []Symbol {
 			}
 			out = append(out, Symbol{Line: i + 1, End: i + 1, Kind: kind, Name: strings.TrimSpace(name), Sig: clip(sig), Parent: -1})
 			break
+		}
+		if lg == &jsLang && (len(out) == 0 || out[len(out)-1].Line != i+1) {
+			if name := matchTSGenericArrow(line); name != "" && !isNoise(name) {
+				sig := strings.TrimSpace(line)
+				if idx := strings.IndexByte(sig, '{'); idx > 0 {
+					sig = strings.TrimSpace(sig[:idx])
+				}
+				out = append(out, Symbol{Line: i + 1, End: i + 1, Kind: "const", Name: name, Sig: clip(sig), Parent: -1})
+			}
 		}
 	}
 	findEnds(lg, src, text, out)
@@ -473,6 +498,11 @@ func findEnds(lg *lang, src *source, text []bool, syms []Symbol) {
 		s := &syms[k]
 		switch lg.style {
 		case braces:
+			// Scala 3 indentation-based blocks (`object M:`, `class C:`, `trait T:`, `enum E:`).
+			if lg.scala3 && strings.HasSuffix(strings.TrimSpace(lines[s.Line-1]), ":") {
+				s.End = indentEnd(lines, text, s.Line-1, false)
+				break
+			}
 			// stop looking for the opening brace at the next definition
 			limit := len(lines)
 			if k+1 < len(syms) {
@@ -648,6 +678,9 @@ func braceEnd(src *source, start, limit int, kind string, lg *lang, later []Symb
 		if closed > 0 {
 			return closed, body
 		}
+		if header > start {
+			return header + 1, body
+		}
 		return start + 1, body
 	}
 	for j := start; j < len(lines); j++ {
@@ -670,7 +703,7 @@ func braceEnd(src *source, start, limit int, kind string, lg *lang, later []Symb
 		if src.endBudget -= len(lines[j]) + 1; src.endBudget < 0 {
 			break // as if the file ended here
 		}
-		if !opened && (parens > 0 || brackets > 0 || wrap > 0) {
+		if !opened && (parens > 0 || brackets > 0 || wrap > 0 || angle > 0) {
 			header = j
 		}
 		lx.scan(j)
@@ -1292,7 +1325,118 @@ func goesOnAfterBlock(lines []string, j, base int, rest string, lg *lang, inComm
 			return true
 		}
 	}
+	if lg.cppInit && strings.TrimSpace(rest) == "" && (t[0] == ',' || t[0] == '{') {
+		return true
+	}
 	return strings.Trim(rest, " \t,") != "" && (t[0] == '{' || isWord(t, "where") || isWord(t, "for"))
+}
+
+// validJSMethodLine rejects function calls ending with `{` such as
+// `runPromise(Effect.gen(function*() {` that match the JS method rule shape:
+// a real method declaration's opening `(` balances before `{` (or `: ReturnType {`).
+func validJSMethodLine(line string) bool {
+	// Object property methods (`name: (...) => {` or `name: function(...) {`) have a colon before `(`.
+	trimmed := strings.TrimSpace(line)
+	open := strings.IndexByte(trimmed, '(')
+	if open < 0 {
+		return true
+	}
+	if colon := strings.IndexByte(trimmed[:open], ':'); colon >= 0 {
+		return true
+	}
+	brace := strings.LastIndexByte(trimmed, '{')
+	if brace <= open {
+		return false
+	}
+	depth := 0
+	for i := open; i < brace; i++ {
+		switch trimmed[i] {
+		case '(':
+			depth++
+		case ')':
+			depth--
+			if depth < 0 {
+				return false
+			}
+			if depth == 0 {
+				// After the parameter list closes, only optional return type annotation (`: ...`)
+				// and whitespace may precede `{`.
+				after := strings.TrimSpace(trimmed[i+1 : brace])
+				return after == "" || strings.HasPrefix(after, ":")
+			}
+		}
+	}
+	return false
+}
+
+// matchTSGenericArrow parses TypeScript generic arrow functions with nested
+// `<...>` type parameters such as:
+//   export const card = <Message extends { id: string }>(m: Message) => ...
+func matchTSGenericArrow(line string) string {
+	if !strings.Contains(line, "=>") || !strings.Contains(line, "<") {
+		return ""
+	}
+	s := strings.TrimSpace(line)
+	s = strings.TrimPrefix(s, "export ")
+	var rest string
+	for _, kw := range []string{"const ", "let ", "var "} {
+		if after, ok := strings.CutPrefix(s, kw); ok {
+			rest = after
+			break
+		}
+	}
+	if rest == "" {
+		return ""
+	}
+	i := 0
+	for i < len(rest) && isIdent(rest[i]) {
+		i++
+	}
+	if i == 0 {
+		return ""
+	}
+	name := rest[:i]
+	after := strings.TrimSpace(rest[i:])
+	eq := strings.IndexByte(after, '=')
+	if eq < 0 || (eq+1 < len(after) && (after[eq+1] == '=' || after[eq+1] == '>')) {
+		return ""
+	}
+	rhs := strings.TrimSpace(after[eq+1:])
+	rhs = strings.TrimSpace(strings.TrimPrefix(rhs, "async "))
+	if !strings.HasPrefix(rhs, "<") {
+		return ""
+	}
+	// Balance `<...>` generics (ignoring `=>`).
+	depth := 0
+	end := -1
+	for j := 0; j < len(rhs); j++ {
+		switch rhs[j] {
+		case '<':
+			depth++
+		case '>':
+			if j > 0 && rhs[j-1] == '=' {
+				continue
+			}
+			depth--
+			if depth == 0 {
+				end = j + 1
+			}
+		}
+		if end > 0 {
+			break
+		}
+	}
+	if end < 0 {
+		return ""
+	}
+	afterGen := strings.TrimSpace(rhs[end:])
+	if !strings.HasPrefix(afterGen, "(") {
+		return ""
+	}
+	if strings.Contains(afterGen, "=>") {
+		return name
+	}
+	return ""
 }
 
 // restCode is the code in the rest of a line, from byte k of its part si.

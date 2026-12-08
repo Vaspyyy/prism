@@ -73,7 +73,7 @@ type textSyntax struct {
 	digitSep  bool   // ' between digits separates them (C++14: 10'000)
 	multi     byte   // multiDQ: "…" may span lines (Rust); multiShell: '…' and "…" may (shell)
 	regex     bool   // /…/ can be a regex literal (JavaScript)
-	backtick  byte   // `…`: rawTick (Go: no escapes) or template (JavaScript: escapes and ${…})
+	backtick  byte   // `…`: rawTick (Go: no escapes), template (JS: escapes and ${…}), or identTick (Kotlin/Scala backtick identifier)
 	triple    string // the quotes that make triple-quoted strings: `"` for """, `"'` for ''' too
 	tripleEsc bool   // a backslash escapes in them (Python, Java), not in raw ones (Kotlin, Scala)
 	rawQuotes bool   // C# raw strings: three or more quotes, closed by as many
@@ -89,6 +89,7 @@ type textSyntax struct {
 const (
 	rawTick    = 1
 	template   = 2
+	identTick  = 3
 	multiDQ    = 1
 	multiShell = 2
 	hereRuby   = 1
@@ -126,7 +127,7 @@ var (
 	pyText  = mk(textSyntax{line: "#", triple: `"'`, tripleEsc: true})
 	cText   = mk(textSyntax{line: "//", block: true, rawCpp: true, digitSep: true})
 	javText = mk(textSyntax{line: "//", block: true, triple: `"`, tripleEsc: true})
-	ktText  = mk(textSyntax{line: "//", block: true, triple: `"`})
+	ktText  = mk(textSyntax{line: "//", block: true, triple: `"`, backtick: identTick})
 	csText  = mk(textSyntax{line: "//", block: true, rawQuotes: true, verbatim: true})
 	rsText  = mk(textSyntax{line: "//", block: true, chars: true, multi: multiDQ, rawRust: true})
 	luaText = mk(textSyntax{line: "--", luaLong: true})
@@ -525,7 +526,7 @@ func (lx *lexer) code(s string, i int) int {
 		if next == '*' && sy.block {
 			return lx.open(i, 2, comment, "*/", false)
 		}
-		if sy.regex && !lx.noRegex && next != '/' && next != '*' && regexStart(s[:i]) {
+		if sy.regex && !lx.noRegex && next != '/' && next != '*' && next != '>' && !(i > 0 && s[i-1] == '<') && regexStart(s[:i]) {
 			if end := regexEnd(s, i); end > 0 {
 				lx.to(i, str) // a regex literal: its quotes and backticks open nothing
 				lx.to(end, lx.codeKind())
@@ -534,6 +535,14 @@ func (lx *lexer) code(s string, i int) int {
 			lx.noRegex = true
 		}
 	case c == '`' && sy.backtick != 0:
+		if sy.backtick == identTick {
+			// Kotlin/Scala backticked identifier (`a handler's test`): stays on one line
+			// as code so apostrophes or slashes inside it never open strings or comments.
+			if k := strings.IndexByte(s[i+1:], '`'); k >= 0 {
+				return i + 1 + k + 1
+			}
+			return i + 1
+		}
 		if lx.codeFrom >= 0 { // a template nested in a ${…}: not code
 			if lx.codeFrom < i {
 				lx.interps = append(lx.interps, [2]int{lx.codeFrom, i})

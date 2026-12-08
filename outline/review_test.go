@@ -176,3 +176,61 @@ func TestEndsFoundInTheThirdReview(t *testing.T) {
 		}
 	}
 }
+
+func TestPhase2ScannerEdgeCases(t *testing.T) {
+	cases := []struct{ name, src, want string }{
+		// TypeScript generic arrow functions (simple + nested generics)
+		{
+			"generic_arrow.ts",
+			"export const card = <Message>(msg: Message) => {\n  return msg;\n};\n\nexport const deep = async <T extends Record<string, { id: string }>>(x: T): Promise<T> => {\n  return x;\n};\n",
+			"const card 1-3; const deep 5-7",
+		},
+		// Rust single-line attribute + fn
+		{
+			"attr_fn.rs",
+			"#[test] fn quick() {\n    assert_eq!(1, 1);\n}\n\n#[cfg(test)] #[inline] pub async fn helper() {}\n",
+			"fn quick 1-3; fn helper 5-5",
+		},
+		// JS/TS call ending with `{` is NOT a class method
+		{
+			"call_not_method.ts",
+			"export function run() {\n  runPromise(Effect.gen(function*() {\n    return 1;\n  }));\n}\n",
+			"function run 1-5",
+		},
+		// JSX closing tag after expression isn't read as a regex literal
+		{
+			"jsx_close.tsx",
+			"export function App() {\n  return <T render={<b>{x}</b>} />;\n}\n\nexport function Next() {\n  return null;\n}\n",
+			"function App 1-3; function Next 5-7",
+		},
+		// Kotlin backticked names, extensions, and apostrophes inside backticks
+		{
+			"backticks.kt",
+			"class HandlerTest {\n    fun `a handler is called once`() {\n        check()\n    }\n    fun `each handler's callback runs`() {\n        check()\n    }\n    fun Handler.`debug`(msg: String) {\n        println(msg)\n    }\n}\n",
+			"class HandlerTest 1-11; fun HandlerTest.a handler is called once 2-4; fun HandlerTest.each handler's callback runs 5-7; fun HandlerTest.debug 8-10",
+		},
+		// Scala 3 indentation-based blocks
+		{
+			"indent.scala",
+			"object M:\n    def id(x: Int): Int = x\n    def run(): Unit =\n        println(1)\n\nobject Next:\n    val v = 2\n",
+			"object M 1-4; object Next 6-7",
+		},
+		// C++ constructor with multiline brace initializer list
+		{
+			"init.cpp",
+			"Foo::Foo(int x, int y)\n  : a{x}\n  , b{y}\n{\n  init();\n}\n\nvoid after() {\n}\n",
+			"func Foo::Foo 1-6; func after 8-9",
+		},
+		// TypeScript multi-line overload without a body
+		{
+			"overload.ts",
+			"export function make<\n  Tag extends string,\n>(tag: Tag): Event<Tag>\nexport function make(tag: string) {\n  return { tag };\n}\n",
+			"function make 1-3; function make 4-6",
+		},
+	}
+	for _, c := range cases {
+		if got := spans(c.name, c.src); got != c.want {
+			t.Errorf("%s:\n got  %s\n want %s", c.name, got, c.want)
+		}
+	}
+}

@@ -211,6 +211,7 @@ ts/model.ts
   17-27 class Model ts/model.ts:Model | export class Model
   20-22 method Model.add ts/model.ts:Model.add | add(m: Message): void
   24-26 method Model.size ts/model.ts:Model.size | get size(): number
+  29-31 const card ts/model.ts:card | export const card = <T>(v: T) =>
   33-35 function load ts/model.ts:load | export async function load(id: Id): Promise<Message>
 ts/shortcuts.tsx
   2-8 function Shortcuts ts/shortcuts.tsx:Shortcuts | export function Shortcuts()
