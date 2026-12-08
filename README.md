@@ -16,7 +16,11 @@ This creates symlinks (`glint`, `seek`, `recap`, `crux`, `splice`, `peek`, `lens
 ```sh
 prism                  # instant "where am I" briefing (repo, branch, commands, changed symbols, last crux run, next:)
 prism brief --json     # machine-readable prism/1 envelope
-prism mcp              # stdio JSON-RPC 2.0 MCP server exposing prism_brief and all 8 tools
+prism doc <pkg> [Sym]  # offline local dependency API reader (Go, Rust, JS/TS, Python)
+prism pr [num]         # budgeted PR & CI triage card (checks, crux-digested logs, anchored review threads)
+prism probe http|db|ports  # budgeted HTTP, SQLite/Postgres schema & read-only SQL, and local listening ports
+prism trace compare|prof   # statistical wall/CPU/RSS/strace benchmarks & pprof/perf hotspots mapped to Prism refs
+prism mcp              # stdio JSON-RPC 2.0 MCP server exposing prism_brief and all 12 tools
 prism install-links    # create/verify symlinks next to the prism binary
 ```
 
@@ -36,7 +40,7 @@ github.com/Vaspyyy/prism          (core packages: stdlib only, GPL-3.0)
 ├── testcmd/   build a test command for a set of test refs (go test -run, pytest, cargo test)
 ├── report/    prism/1 JSON envelope and shared objects (Symbol, Location, Link, Next)
 ├── cmd/prism/ multicall binary (argv[0] dispatch, brief, install-links, mcp)
-└── tools/     in-tree implementations (glint, seek, recap, crux, splice, peek, lens, pack)
+└── tools/     in-tree implementations (glint, seek, recap, crux, splice, peek, lens, pack, doc, pr, probe, trace)
 ```
 
 A change to outline's rules shows up as a diff of `outline/testdata/corpus.golden`, every symbol it finds in a file of each language it supports; `go test ./outline -update` rewrites it.

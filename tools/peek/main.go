@@ -50,6 +50,24 @@ func RunTo(args []string, stdout io.Writer) int {
 	return code
 }
 
+// SummarizeBytes summarizes an in-memory JSON, JSONL, CSV, or log payload
+// using peek's engine and returns the budgeted text card.
+func SummarizeBytes(data []byte, kind string, budget int) string {
+	var buf bytes.Buffer
+	out := bufio.NewWriterSize(&buf, 32<<10)
+	var args []string
+	if budget > 0 {
+		args = append(args, "-b", strconv.Itoa(budget))
+	}
+	if kind != "" {
+		args = append(args, "--as", kind)
+	}
+	args = append(args, "-")
+	_ = run(args, bytes.NewReader(data), false, out)
+	out.Flush()
+	return strings.TrimSpace(buf.String())
+}
+
 func run(args []string, stdin io.Reader, stdinTTY bool, out *bufio.Writer) int {
 	o, code, msg := parse(args, stdinTTY)
 	if msg != "" {

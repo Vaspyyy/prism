@@ -72,6 +72,9 @@ func runInstallLinks(args []string, stdout, stderr io.Writer) int {
 
 	missing := 0
 	for _, t := range allTools {
+		if !t.symlink {
+			continue
+		}
 		linkPath := filepath.Join(targetDir, t.name+suffix)
 		cur, lerr := os.Readlink(linkPath)
 		if lerr == nil && (cur == linkTarget || cur == exe) {

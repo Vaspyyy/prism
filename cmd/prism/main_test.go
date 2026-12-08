@@ -30,6 +30,11 @@ func TestDispatchAndVersion(t *testing.T) {
 		{"peek", "-V"},
 		{"lens", "-V"},
 		{"pack", "-V"},
+		{"doc", "-V"},
+		{"pr", "-V"},
+		{"forge", "-V"},
+		{"probe", "-V"},
+		{"trace", "-V"},
 	} {
 		out, err := exec.Command(bin, args...).CombinedOutput()
 		if err != nil {
@@ -48,10 +53,31 @@ func TestDispatchAndVersion(t *testing.T) {
 	}
 	for _, tool := range allTools {
 		lp := filepath.Join(linkDir, tool.name)
+		if !tool.symlink {
+			if _, err := os.Lstat(lp); err == nil {
+				t.Errorf("install-links should not create non-symlink subcommand %s", tool.name)
+			}
+			continue
+		}
 		got, err := exec.Command(lp, "-V").CombinedOutput()
 		if err != nil || !strings.HasPrefix(string(got), tool.name+" ") {
 			t.Errorf("symlink %s -V: err=%v out=%q", tool.name, err, got)
 		}
+	}
+
+	// Phase 3 subcommands end-to-end smoke checks
+	if docOut, err := exec.Command(bin, "doc", "strings", "Builder").CombinedOutput(); err != nil || !strings.Contains(string(docOut), "type Builder struct") {
+		t.Errorf("prism doc strings Builder: err=%v out=%q", err, docOut)
+	}
+	if probeOut, err := exec.Command(bin, "probe", "ports", "--json").CombinedOutput(); err != nil {
+		t.Errorf("prism probe ports --json: err=%v out=%q", err, probeOut)
+	} else if _, err := report.Check(probeOut); err != nil {
+		t.Errorf("prism probe ports --json invalid envelope: %v", err)
+	}
+	if traceOut, err := exec.Command(bin, "trace", "compare", "true", "true", "-n", "2", "--warmup", "0", "--json").CombinedOutput(); err != nil {
+		t.Errorf("prism trace compare --json: err=%v out=%q", err, traceOut)
+	} else if _, err := report.Check(traceOut); err != nil {
+		t.Errorf("prism trace compare --json invalid envelope: %v", err)
 	}
 
 	// glint -A on JSON, CSV, and log files uses in-process peek card
@@ -118,8 +144,8 @@ func TestDispatchAndVersion(t *testing.T) {
 			Tools []mcpToolDef `json:"tools"`
 		} `json:"result"`
 	}
-	if err := json.Unmarshal([]byte(lines[1]), &listResp); err != nil || len(listResp.Result.Tools) != 9 {
-		t.Errorf("tools/list got %d tools (err=%v)", len(listResp.Result.Tools), err)
+	if err := json.Unmarshal([]byte(lines[1]), &listResp); err != nil || len(listResp.Result.Tools) != 13 {
+		t.Errorf("tools/list got %d tools (err=%v), want 13", len(listResp.Result.Tools), err)
 	}
 	if !strings.Contains(lines[2], "next: glint -A") {
 		t.Errorf("mcp prism_brief response unexpected: %s", lines[2])

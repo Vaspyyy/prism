@@ -87,6 +87,91 @@ func Check(argv []string, cwd string, color bool, budget int) (int, string, erro
 	return res.Exit, body, nil
 }
 
+// DigestLog parses raw log output (e.g. from a failed GitHub Actions CI job)
+// through crux's native parsers, cascade deduplicator, and Prism ref resolver.
+// It returns a compact budgeted report plus an optional local rerun command.
+func DigestLog(rawLog string, label string, cwd string, budget int) (summary string, rerunCmd string) {
+	if cwd == "" {
+		cwd, _ = os.Getwd()
+	}
+	if budget <= 0 {
+		budget = 14
+	}
+	rawLines := strings.Split(strings.ReplaceAll(rawLog, "\r\n", "\n"), "\n")
+	lines := make([]string, 0, len(rawLines))
+	for _, raw := range rawLines {
+		cleaned := stripCILogPrefix(digest.Clean(raw))
+		lines = append(lines, cleaned)
+	}
+	digest.Relative = cwd
+	digest.CheckFiles = true
+	digest.GoModule, digest.GoModuleDir = goModule(cwd)
+	digest.CargoNoFailFast = false
+	r := digest.Digest(lines, 1)
+	argv := inferRunnerArgv(r, label)
+	rr := render.Run{Argv: argv, Exit: 1, Lines: lines}
+	info, _ := repo.Detect(cwd)
+	resolver := refs.New(cwd)
+	resolver.SetRepo(info)
+	var st work.State
+	ropts := render.Options{
+		Color:  false,
+		Budget: budget,
+		Refs:   markedLines(resolver, &st),
+		Shown:  shown(resolver, &st),
+	}
+	summary = strings.TrimSpace(render.Report(rr, r, ropts))
+	if len(argv) > 0 {
+		if nexts := rerunNext(argv, cwd, lines, r, resolver); len(nexts) > 0 {
+			rerunCmd = nexts[0].Cmd
+		}
+	}
+	return summary, rerunCmd
+}
+
+// stripCILogPrefix removes GitHub Actions prefixes like
+// "job\tstep\t2026-12-08T16:10:23.1234567Z " or bare ISO timestamps.
+func stripCILogPrefix(line string) string {
+	// `gh run view --log-failed` emits "<job>\t<step>\t<timestamp> <msg>".
+	if parts := strings.SplitN(line, "\t", 3); len(parts) == 3 {
+		line = parts[2]
+	}
+	// Strip leading RFC3339 timestamp "2026-12-08T16:10:23.1234567Z ".
+	if len(line) > 20 && line[4] == '-' && line[7] == '-' && line[10] == 'T' {
+		if sp := strings.IndexByte(line, ' '); sp > 18 && sp < 36 && line[sp-1] == 'Z' {
+			line = line[sp+1:]
+		}
+	}
+	// Strip GitHub Actions workflow commands prefix "##[error]".
+	line = strings.TrimPrefix(line, "##[error]")
+	return line
+}
+
+func inferRunnerArgv(r *digest.Report, label string) []string {
+	runnerName := ""
+	if len(r.Failures) > 0 {
+		runnerName = r.Failures[0].Runner
+	}
+	switch runnerName {
+	case "go test":
+		return []string{"go", "test", "./..."}
+	case "cargo test":
+		return []string{"cargo", "test"}
+	case "pytest":
+		return []string{"pytest"}
+	case "vitest":
+		return []string{"npx", "vitest", "run"}
+	case "jest":
+		return []string{"npx", "jest"}
+	case "bun test":
+		return []string{"bun", "test"}
+	}
+	if label != "" {
+		return []string{label}
+	}
+	return []string{"ci"}
+}
+
 func run(args []string) int {
 	o := opts{budget: 60, args: args}
 	var argv []string

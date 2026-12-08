@@ -200,7 +200,7 @@ func handleMCPCall(selfExe string, rawParams json.RawMessage) (map[string]any, *
 		if v, ok := p.Arguments["stdin"].(string); ok {
 			stdinStr = v
 		}
-		if p.Name == "crux" {
+		if p.Name == "crux" || p.Name == "trace" {
 			timeout = 180 * time.Second
 		}
 	}
