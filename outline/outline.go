@@ -250,11 +250,11 @@ var (
 	ktLang    = lang{rules: javaRules, sameLine: true, noSemi: true, deeper: true, nests: true}
 	scalaLang = lang{rules: javaRules, sameLine: true, noSemi: true, deeper: true, nests: true, scala3: true}
 	gdLang    = lang{rules: gdRules, style: indent}
-	shLang   = lang{rules: shRules}
-	luaLang  = lang{rules: luaRules, style: keyword}
-	rbLang   = lang{rules: rbRules, style: keyword}
-	mdLang   = lang{rules: mdRules, style: headings}
-	rigLang  = lang{rules: rigRules, style: rigDecl}
+	shLang    = lang{rules: shRules}
+	luaLang   = lang{rules: luaRules, style: keyword}
+	rbLang    = lang{rules: rbRules, style: keyword}
+	mdLang    = lang{rules: mdRules, style: headings}
+	rigLang   = lang{rules: rigRules, style: rigDecl}
 )
 
 var langByExt = map[string]*lang{
@@ -1371,7 +1371,8 @@ func validJSMethodLine(line string) bool {
 
 // matchTSGenericArrow parses TypeScript generic arrow functions with nested
 // `<...>` type parameters such as:
-//   export const card = <Message extends { id: string }>(m: Message) => ...
+//
+//	export const card = <Message extends { id: string }>(m: Message) => ...
 func matchTSGenericArrow(line string) string {
 	if !strings.Contains(line, "=>") || !strings.Contains(line, "<") {
 		return ""
