@@ -14,7 +14,6 @@
 package ref
 
 import (
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -39,11 +38,6 @@ type Ref struct {
 	body string // the text without "@rev", for AsName
 }
 
-var (
-	locationRe = regexp.MustCompile(`^([0-9]+)(?:-([0-9]+)|:([0-9]+))?$`)
-	ordinalRe  = regexp.MustCompile(`^(.+)#([1-9][0-9]*)$`)
-)
-
 // Parse reads a ref. isRev tells whether the text after the last '@' is a
 // revision (repo.Info.IsRev); when it isn't, or isRev is nil, the '@' is
 // part of the name or path ("README.md:Contact @me").
@@ -61,26 +55,72 @@ func Parse(s string, isRev func(string) bool) Ref {
 	if !ok || target == "" {
 		return r
 	}
-	if m := locationRe.FindStringSubmatch(target); m != nil {
-		r.Line = atoi(m[1])
-		r.End, r.Col = atoi(m[2]), atoi(m[3])
-		if r.End > 0 && r.End < r.Line {
-			r.Line, r.End = r.End, r.Line
+	if line, end, col, isLoc := parseLocation(target); isLoc {
+		if end > 0 && end < line {
+			line, end = end, line
 		}
-		if r.Line > 0 {
+		if line > 0 {
+			r.Line, r.End, r.Col = line, end, col
 			return r
 		}
-		r.Line, r.End, r.Col = 0, 0, 0 // line 0: a name made of digits
 	}
 	r.Name, r.Ordinal = splitOrdinal(target)
 	return r
 }
 
-func splitOrdinal(name string) (string, int) {
-	if m := ordinalRe.FindStringSubmatch(name); m != nil {
-		return m[1], atoi(m[2])
+func isLocation(s string) bool {
+	_, _, _, ok := parseLocation(s)
+	return ok
+}
+
+// parseLocation parses "L", "L-E", or "L:C" where L, E, C are ASCII digit runs.
+func parseLocation(s string) (line, end, col int, ok bool) {
+	i := 0
+	for i < len(s) && s[i] >= '0' && s[i] <= '9' {
+		i++
 	}
-	return name, 0
+	if i == 0 {
+		return 0, 0, 0, false
+	}
+	line = atoi(s[:i])
+	if i == len(s) {
+		return line, 0, 0, true
+	}
+	sep := s[i]
+	if sep != '-' && sep != ':' {
+		return 0, 0, 0, false
+	}
+	rest := s[i+1:]
+	if len(rest) == 0 {
+		return 0, 0, 0, false
+	}
+	for j := 0; j < len(rest); j++ {
+		if rest[j] < '0' || rest[j] > '9' {
+			return 0, 0, 0, false
+		}
+	}
+	v := atoi(rest)
+	if sep == '-' {
+		return line, v, 0, true
+	}
+	return line, 0, v, true
+}
+
+func splitOrdinal(name string) (string, int) {
+	i := strings.LastIndexByte(name, '#')
+	if i <= 0 || i+1 >= len(name) {
+		return name, 0
+	}
+	num := name[i+1:]
+	if num[0] < '1' || num[0] > '9' {
+		return name, 0
+	}
+	for j := 1; j < len(num); j++ {
+		if num[j] < '0' || num[j] > '9' {
+			return name, 0
+		}
+	}
+	return name[:i], atoi(num)
 }
 
 func atoi(s string) int {

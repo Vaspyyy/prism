@@ -280,6 +280,41 @@ func TestMatch(t *testing.T) {
 	}
 }
 
+func TestDetectNativeEdgeCases(t *testing.T) {
+	base := isolate(t)
+
+	// Ceiling set to the directory itself must not climb into an enclosing repo.
+	outer := newRepo(t, filepath.Join(base, "outer"), "main")
+	sub := filepath.Join(outer, "sub")
+	if err := os.MkdirAll(sub, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("GIT_CEILING_DIRECTORIES", sub)
+	in := detect(t, sub)
+	if in.Git {
+		t.Errorf("ceiling at cwd climbed into outer repo: %+v", in)
+	}
+
+	// Packed refs: git pack-refs --all removes loose ref files; detectNative
+	// must still resolve HEAD and DefaultBranch.
+	t.Setenv("GIT_CEILING_DIRECTORIES", base)
+	packed := newRepo(t, filepath.Join(base, "packed"), "main")
+	head := run(t, packed, "rev-parse", "HEAD")
+	run(t, packed, "pack-refs", "--all")
+	in = detect(t, packed)
+	if !in.Git || in.Head != head || in.Branch != "main" || in.DefaultBranch != "main" || in.DefaultRef != "refs/heads/main" {
+		t.Errorf("packed refs: got %+v, want head %s on main", in, head)
+	}
+
+	// Fake .git directory without objects/ must not be treated as a git repo.
+	fake := filepath.Join(base, "fake")
+	write(t, filepath.Join(fake, ".git", "HEAD"), "ref: refs/heads/main\n")
+	in = detect(t, fake)
+	if in.Git {
+		t.Errorf("fake .git without objects/ reported Git=true: %+v", in)
+	}
+}
+
 func BenchmarkDetect(b *testing.B) {
 	b.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
 	b.Setenv("GIT_CONFIG_NOSYSTEM", "1")

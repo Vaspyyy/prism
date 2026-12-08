@@ -19,6 +19,7 @@ import (
 	"regexp"
 	"regexp/syntax"
 	"strings"
+	"sync"
 )
 
 // Symbol is one definition.
@@ -38,7 +39,37 @@ type rule struct {
 	need    []string
 }
 
-func r(kind, pattern string) rule { return rule{re: regexp.MustCompile(pattern), kind: kind} }
+type ruleSpec struct {
+	pattern string
+	kind    string
+	qualify bool
+}
+
+type ruleSet struct {
+	specs []ruleSpec
+	once  sync.Once
+	rules []rule
+}
+
+func (rs *ruleSet) get() []rule {
+	rs.once.Do(func() {
+		rules := make([]rule, len(rs.specs))
+		for i, sp := range rs.specs {
+			rules[i] = rule{
+				re:      regexp.MustCompile(sp.pattern),
+				kind:    sp.kind,
+				qualify: sp.qualify,
+			}
+		}
+		rs.rules = prepare(rules)
+	})
+	return rs.rules
+}
+
+func rs(specs ...ruleSpec) *ruleSet { return &ruleSet{specs: specs} }
+func r(kind, pattern string) ruleSpec {
+	return ruleSpec{pattern: pattern, kind: kind}
+}
 
 // prepare works out the literals a rule's matches contain (one of them),
 // so that lines without any skip the regex.
@@ -122,7 +153,7 @@ const (
 )
 
 type lang struct {
-	rules []rule
+	rules *ruleSet
 	style style
 	// a block opens on the line its header ends on, as gofmt and Kotlin's
 	// style have it, so a declaration that ends its line without one has
@@ -144,11 +175,11 @@ type lang struct {
 }
 
 var (
-	goRules = prepare([]rule{
-		{re: regexp.MustCompile(`^func (?:\(\s*(?:\w+\s+)?\*?(\w+)(?:\[[^\]]*\])?\s*\) )?(\w+)`), kind: "func", qualify: true},
+	goRules = rs(
+		ruleSpec{pattern: `^func (?:\(\s*(?:\w+\s+)?\*?(\w+)(?:\[[^\]]*\])?\s*\) )?(\w+)`, kind: "func", qualify: true},
 		r("", `^(type) (\w+)`),
-	})
-	rustRules = prepare([]rule{
+	)
+	rustRules = rs(
 		r("", `^\s*(?:pub(?:\([^)]*\))? )?(?:async )?(?:unsafe )?(?:const )?(fn|struct|enum|trait|mod|type|union|static|macro_rules!) (\w+)`),
 		// also impls nested in mod tests or a function; tuple and array types
 		// and { N } in the generics. The header ends in a name or a bracket:
@@ -157,11 +188,11 @@ var (
 		// generics of the type a trait is implemented for (for Foo<) or in
 		// its own (impl <'a,).
 		r("impl", `^\s*impl(?:<[^>]*>)? ((?:[\w:<>, '&()\[\];]|\{ [\w: +*-]+ \})*?[\w>)\]]|[\w:<>, '&()\[\];]* for [\w:<>, '&()\[\];]*[<,]|<[^>$]*) *(?: \{|$| where)`),
-	})
-	pyRules = prepare([]rule{
+	)
+	pyRules = rs(
 		r("", `^\s*(?:async )?(def|class) ([\p{L}_][\p{L}\p{N}_]*)`), // also nested helpers and classes
-	})
-	jsRules = prepare([]rule{
+	)
+	jsRules = rs(
 		// also nested declarations (helpers inside a factory function)
 		r("function", `^\s*(?:export |return )?(?:default )?(?:async )?function(?:\s*\*\s*|\s+)(\w+)`),
 		r("", `^(?:export )?(?:default )?(?:abstract )?(class|interface|enum|type) (\w+)`),
@@ -171,36 +202,36 @@ var (
 		// an arrow function with a block body as an object property (set: (v) => {)
 		r("function", `^\s*((?:[\w$]+\.)+[\w$]+)\s*=\s*(?:async\s+)?(?:function\b|\([^)]*\)\s*=>|[\w$]+\s*=>)`),
 		r("method", `^\s+([\w$]+)\s*:\s*(?:async\s+)?(?:function\s*\([^)]*\)|\([^)]*\)\s*=>|[\w$]+\s*=>)\s*\{\s*$`),
-	})
-	cRules = prepare([]rule{
+	)
+	cRules = rs(
 		r("", `^(?:typedef )?(struct|enum|union|class|namespace) (\w+)`),
 		r("define", `^#define (\w+)`),
 		// definitions start in column 0: a return type, the name, a parameter
 		// list, then either the end of the line or the opening brace
 		r("func", `^(?:[A-Za-z_][\w:<>,]*[\s*&]+)+([A-Za-z_][\w:~]*)\s*\([^;{}]*\)\s*(?:const\s*)?(?:\{.*)?$`),
 		r("func", `^(?:[A-Za-z_][\w:<>,]*[\s*&]+)+([A-Za-z_][\w:~]*)\s*\([^;{})]*,\s*$`),
-	})
-	javaRules = prepare([]rule{
+	)
+	javaRules = rs(
 		r("enum", `^\s{0,4}(?:public |private |protected |internal )*enum class (\w+)`), // Kotlin's, before Java's enum Name
 		r("", `^\s{0,4}(?:public |private |protected |internal |abstract |final |sealed |data |open |static |inner |value |annotation |fun )*(class|interface|enum|record|object) (\w+)`),
 		r("fun", `^\s{0,4}(?:public |private |protected |internal |override |suspend |inline |open |abstract |final |operator |infix |tailrec )*fun (?:<[^>]*> )?(?:\w+\.)?(\w+)`),
 		r("method", `^    (?:public |private |protected |static |final |synchronized |abstract )+[\w<>\[\], ]+ (\w+)\s*\(`),
-	})
-	gdRules = prepare([]rule{
+	)
+	gdRules = rs(
 		r("", `^(func|class_name|signal|class|enum) (\w+)`),
-	})
-	shRules = prepare([]rule{
+	)
+	shRules = rs(
 		r("function", `^(?:function )?([\w-]+)\s*\(\)\s*\{?`),
 		r("function", `^function ([\w-]+)`),
-	})
-	luaRules = prepare([]rule{r("function", `^(?:local )?function ([\w.:]+)`)})
-	rbRules  = prepare([]rule{r("", `^\s{0,2}(def|class|module) ([\w.?!:]+)`)})
-	mdRules  = prepare([]rule{r("", `^(#{1,3}) (.+)`)})
-	rigRules = prepare([]rule{
+	)
+	luaRules = rs(r("function", `^(?:local )?function ([\w.:]+)`))
+	rbRules  = rs(r("", `^\s{0,2}(def|class|module) ([\w.?!:]+)`))
+	mdRules  = rs(r("", `^(#{1,3}) (.+)`))
+	rigRules = rs(
 		r("kernel", `^kernel fn ([A-Za-z_]\w*)`),
 		r("fn", `^fn ([A-Za-z_]\w*)`),
 		r("", `^(soa|data|const) ([A-Za-z_]\w*)`),
-	})
+	)
 )
 
 var (
@@ -299,6 +330,7 @@ func parse(name string, data []byte, limit int, keepText bool) []Symbol {
 	needText := lx != nil && (lg.style == indent || lg.style == keyword)
 	var text []bool
 	var out []Symbol
+	rules := lg.rules.get()
 	inFence := false
 	for i, line := range lines {
 		full := len(out) >= limit
@@ -334,7 +366,7 @@ func parse(name string, data []byte, limit int, keepText bool) []Symbol {
 				continue
 			}
 		}
-		for _, ru := range lg.rules {
+		for _, ru := range rules {
 			if !ru.mayMatch(line) {
 				continue
 			}

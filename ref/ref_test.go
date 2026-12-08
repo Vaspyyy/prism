@@ -230,7 +230,7 @@ func roundTrip(t *testing.T, path string, data []byte) int {
 	ts := Targets(path, outline.Parse(path, data, outline.MaxSize))
 	n := 0
 	for i, r := range Refs(ts) {
-		if ts[i].Name == "" || locationRe.MatchString(ts[i].Name) {
+		if ts[i].Name == "" || isLocation(ts[i].Name) {
 			continue // accepted gap: a heading made of digits reads as a line
 		}
 		n++

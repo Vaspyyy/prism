@@ -19,6 +19,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 
 	"github.com/Vaspyyy/prism/outline"
 	"github.com/Vaspyyy/prism/ref"
@@ -316,7 +317,7 @@ func hunks(root, base string, files []string) map[string][][2]int {
 	}
 	file := ""
 	sc := bufio.NewScanner(strings.NewReader(data))
-	sc.Buffer(make([]byte, 1<<20), 1<<26)
+	sc.Buffer(make([]byte, 64<<10), 1<<26)
 	for sc.Scan() {
 		l := sc.Text()
 		switch {
@@ -389,10 +390,30 @@ func split0(s string) []string {
 	return out
 }
 
+type gitBinCache struct {
+	pathEnv string
+	bin     string
+}
+
+var gitBinCached atomic.Pointer[gitBinCache]
+
+func gitBin() string {
+	env := os.Getenv("PATH")
+	if c := gitBinCached.Load(); c != nil && c.pathEnv == env {
+		return c.bin
+	}
+	p, err := exec.LookPath("git")
+	if err != nil {
+		p = "git"
+	}
+	gitBinCached.Store(&gitBinCache{pathEnv: env, bin: p})
+	return p
+}
+
 // gitRun runs git in dir. Paths are literal, never globs. Only a command that
 // may refresh the index (status) gets optional locks.
 func gitRun(dir string, refresh bool, args ...string) (string, error) {
-	cmd := exec.Command("git", args...)
+	cmd := exec.Command(gitBin(), args...)
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), "LC_ALL=C", "GIT_LITERAL_PATHSPECS=1")
 	if !refresh {

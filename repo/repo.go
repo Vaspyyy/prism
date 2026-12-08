@@ -9,12 +9,14 @@
 package repo
 
 import (
+	"bufio"
 	"errors"
 	"os"
 	"os/exec"
 	"path"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 )
 
 // Info is the repository a directory belongs to. Outside a git work tree
@@ -57,8 +59,11 @@ func Detect(dir string) (*Info, error) {
 	if err != nil {
 		return nil, err
 	}
-	// Two git calls, run at the same time: where the repository is, and its
-	// branches. HEAD's branch is marked with '*' in the second.
+	if in, ok := detectNative(real); ok {
+		return in, nil
+	}
+	// Fallback: two git calls, run at the same time: where the repository is,
+	// and its branches. HEAD's branch is marked with '*' in the second.
 	var refs string
 	done := make(chan struct{})
 	go func() {
@@ -278,11 +283,265 @@ func exists(p string) bool {
 	return err == nil
 }
 
+type gitBinCache struct {
+	pathEnv string
+	bin     string
+}
+
+var gitBinCached atomic.Pointer[gitBinCache]
+
+func gitBin() string {
+	env := os.Getenv("PATH")
+	if c := gitBinCached.Load(); c != nil && c.pathEnv == env {
+		return c.bin
+	}
+	p, err := exec.LookPath("git")
+	if err != nil {
+		p = "git"
+	}
+	gitBinCached.Store(&gitBinCache{pathEnv: env, bin: p})
+	return p
+}
+
+// detectNative resolves a git repository directly from .git metadata without
+// spawning git subprocesses (~20µs vs ~4ms). Returns ok=false for unusual
+// setups (env overrides, reftable, inside .git, bare repos) so Detect falls
+// back to git.
+func detectNative(real string) (*Info, bool) {
+	if os.Getenv("GIT_DIR") != "" || os.Getenv("GIT_WORK_TREE") != "" || os.Getenv("GIT_COMMON_DIR") != "" {
+		return nil, false
+	}
+	var ceilings map[string]bool
+	if env := os.Getenv("GIT_CEILING_DIRECTORIES"); env != "" {
+		ceilings = make(map[string]bool)
+		for _, c := range filepath.SplitList(env) {
+			if c == "" {
+				return nil, false
+			}
+			c = filepath.Clean(c)
+			ceilings[c] = true
+			if rc, err := filepath.EvalSymlinks(c); err == nil {
+				ceilings[rc] = true
+			}
+		}
+	}
+
+	cur := real
+	for {
+		// Inside a .git directory itself or a bare repo: let git decide.
+		if filepath.Base(cur) == ".git" {
+			return nil, false
+		}
+		dotGit := filepath.Join(cur, ".git")
+		if st, err := os.Lstat(dotGit); err == nil {
+			gitDir, commonDir, ok := resolveGitDirs(cur, dotGit, st)
+			if !ok {
+				return nil, false
+			}
+			// Verify this is a real git directory (has objects/) and not reftable.
+			if objSt, err := os.Stat(filepath.Join(commonDir, "objects")); err != nil || !objSt.IsDir() {
+				return nil, false
+			}
+			if _, err := os.Stat(filepath.Join(commonDir, "refs", "reftable")); err == nil {
+				return nil, false
+			}
+			headRaw, err := readRegular(filepath.Join(gitDir, "HEAD"))
+			if err != nil {
+				return nil, false
+			}
+			headLine := strings.TrimSpace(string(headRaw))
+			in := &Info{Root: cur, Git: true, GitDir: gitDir, CommonDir: commonDir}
+
+			var packed map[string]string
+			loadPacked := func() map[string]string {
+				if packed != nil {
+					return packed
+				}
+				packed = readPackedRefs(filepath.Join(commonDir, "packed-refs"))
+				return packed
+			}
+			// resolveRef returns (oid, found, fallback). If a loose ref is a
+			// symbolic ref or unreadable irregular file, fallback=true lets git handle it.
+			resolveRef := func(refName string) (string, bool, bool) {
+				for _, base := range []string{gitDir, commonDir} {
+					p := filepath.Join(base, filepath.FromSlash(refName))
+					if b, err := readRegular(p); err == nil {
+						s := strings.TrimSpace(string(b))
+						if isHexOID(s) {
+							return s, true, false
+						}
+						if strings.HasPrefix(s, "ref:") {
+							return "", false, true
+						}
+					}
+					if base == commonDir {
+						break
+					}
+				}
+				if oid, ok := loadPacked()[refName]; ok {
+					return oid, true, false
+				}
+				return "", false, false
+			}
+
+			if target, isRef := strings.CutPrefix(headLine, "ref:"); isRef {
+				target = strings.TrimSpace(target)
+				if target == "refs/heads/.invalid" {
+					return nil, false // reftable sentinel
+				}
+				branch, ok := strings.CutPrefix(target, "refs/heads/")
+				if !ok {
+					return nil, false
+				}
+				in.Branch = branch
+				oid, found, fallback := resolveRef(target)
+				if fallback {
+					return nil, false
+				}
+				if found {
+					in.Head = oid
+				}
+			} else if isHexOID(headLine) {
+				in.Head = headLine
+			} else {
+				return nil, false
+			}
+
+			// Default branch: origin/HEAD symref, else origin/main, origin/master, main, master.
+			originHead := ""
+			if b, err := readRegular(filepath.Join(commonDir, "refs", "remotes", "origin", "HEAD")); err == nil {
+				line := strings.TrimSpace(string(b))
+				if target, ok := strings.CutPrefix(line, "ref:"); ok {
+					originHead = strings.TrimSpace(target)
+				}
+			}
+			have := map[string]bool{}
+			if originHead == "" {
+				for _, c := range []string{
+					"refs/remotes/origin/main",
+					"refs/remotes/origin/master",
+					"refs/heads/main",
+					"refs/heads/master",
+				} {
+					_, ok, fallback := resolveRef(c)
+					if fallback {
+						return nil, false
+					}
+					if ok {
+						have[c] = true
+						break
+					}
+				}
+			}
+			in.DefaultBranch, in.DefaultRef = defaultBranch(originHead, have)
+			return in, true
+		}
+		parent := filepath.Dir(cur)
+		if parent == cur || ceilings[cur] || ceilings[parent] {
+			return &Info{Root: real}, true
+		}
+		cur = parent
+	}
+}
+
+// readRegular reads p only if it is a regular file (following symlinks), so it
+// never blocks on a named pipe or device.
+func readRegular(p string) ([]byte, error) {
+	fi, err := os.Stat(p)
+	if err != nil {
+		return nil, err
+	}
+	if !fi.Mode().IsRegular() {
+		return nil, os.ErrInvalid
+	}
+	return os.ReadFile(p)
+}
+
+func resolveGitDirs(root, dotGit string, st os.FileInfo) (gitDir, commonDir string, ok bool) {
+	if st.IsDir() {
+		return dotGit, dotGit, true
+	}
+	if !st.Mode().IsRegular() {
+		return "", "", false
+	}
+	data, err := os.ReadFile(dotGit)
+	if err != nil {
+		return "", "", false
+	}
+	line := strings.TrimSpace(string(data))
+	target, found := strings.CutPrefix(line, "gitdir:")
+	if !found {
+		return "", "", false
+	}
+	target = strings.TrimSpace(target)
+	if !filepath.IsAbs(target) {
+		target = filepath.Join(root, target)
+	}
+	if realGD, err := filepath.EvalSymlinks(target); err == nil {
+		gitDir = realGD
+	} else {
+		gitDir = filepath.Clean(target)
+	}
+	commonDir = gitDir
+	if cd, err := os.ReadFile(filepath.Join(gitDir, "commondir")); err == nil {
+		rel := strings.TrimSpace(string(cd))
+		if rel != "" {
+			if !filepath.IsAbs(rel) {
+				rel = filepath.Join(gitDir, rel)
+			}
+			if realCD, err := filepath.EvalSymlinks(rel); err == nil {
+				commonDir = realCD
+			} else {
+				commonDir = filepath.Clean(rel)
+			}
+		}
+	}
+	return gitDir, commonDir, true
+}
+
+func readPackedRefs(p string) map[string]string {
+	m := map[string]string{}
+	fi, err := os.Stat(p)
+	if err != nil || !fi.Mode().IsRegular() {
+		return m
+	}
+	f, err := os.Open(p)
+	if err != nil {
+		return m
+	}
+	defer f.Close()
+	sc := bufio.NewScanner(f)
+	for sc.Scan() {
+		line := sc.Text()
+		if len(line) == 0 || line[0] == '#' || line[0] == '^' {
+			continue
+		}
+		oid, ref, ok := strings.Cut(line, " ")
+		if ok && isHexOID(oid) {
+			m[ref] = oid
+		}
+	}
+	return m
+}
+
+func isHexOID(s string) bool {
+	if len(s) != 40 && len(s) != 64 {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')) {
+			return false
+		}
+	}
+	return true
+}
+
 // git runs git in dir with English messages and without optional locks,
 // so it never blocks (or is blocked by) another tool or agent working in
 // the same repository.
 func git(dir string, args ...string) (string, error) {
-	cmd := exec.Command("git", args...)
+	cmd := exec.Command(gitBin(), args...)
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), "LC_ALL=C", "GIT_OPTIONAL_LOCKS=0")
 	out, err := cmd.Output()
