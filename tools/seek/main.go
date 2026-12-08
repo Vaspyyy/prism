@@ -43,6 +43,7 @@ type options struct {
 	so                         search.Options
 	plain, unrestrict, null    bool
 	writes                     bool
+	impact                     bool
 	json                       bool
 	noContext                  bool // --no-context
 }
@@ -88,11 +89,36 @@ func run(args []string, out *bufio.Writer, errw io.Writer, tty bool) int {
 func runSearch(out *bufio.Writer, errw io.Writer, args []string, o options, tty bool, bg *background) int {
 	color := tty && !o.plain && os.Getenv("NO_COLOR") == ""
 	var info *repo.Info
-	if refLike(o) {
+	if refLike(o) || o.impact {
 		info = bg.info()
+	}
+	if !o.impact {
+		if rps, ok := isBatchRefs(o, info); ok {
+			return batchRefSearch(out, errw, args, o, info, rps, color, bg)
+		}
 	}
 	t, isRef := asRef(o, info)
 	roots := o.paths
+	if o.impact {
+		var dirRoots []string
+		for _, p := range o.paths {
+			if fi, err := os.Stat(p); err == nil && fi.IsDir() {
+				dirRoots = append(dirRoots, p)
+			}
+		}
+		if len(dirRoots) == 0 {
+			dirRoots = []string{rootDir(info)}
+		}
+		paths, err := files.List(dirRoots, files.Options{Globs: o.globs, Unrestrict: o.unrestrict})
+		if err != nil {
+			if o.json {
+				return failJSON(out, args, info, bg.wait(), report.CodeFailed, err.Error(), nil, 2)
+			}
+			fmt.Fprintln(errw, "seek: "+err.Error())
+			return 2
+		}
+		return impactSearch(out, errw, args, o, info, paths, color, bg)
+	}
 	if isRef && len(roots) == 0 {
 		roots = []string{rootDir(info)} // a ref's callers anywhere in the repository
 	}
@@ -1161,6 +1187,8 @@ func parse(args []string) (options, int, string) {
 			o.so.Partial = true
 		case a == "--writes":
 			o.writes = true
+		case a == "--impact":
+			o.impact = true
 		case a == "--json":
 			o.json = true
 		case a == "--no-context":
@@ -1241,6 +1269,12 @@ func parse(args []string) (options, int, string) {
 	}
 	for k, p := range rest {
 		if _, err := os.Stat(p); err != nil {
+			// Allow additional Prism refs (`seek a.go:Foo b.go:Bar` or `seek --impact a.go:Foo b.go:Bar`)
+			// when the first positional argument is also a ref and `p` looks like `file:Target`.
+			if !o.patternFlag && !o.so.Fixed && strings.Contains(o.pattern, ":") && looksLikeRefArg(p) {
+				o.paths = append(o.paths, p)
+				continue
+			}
 			msg := "no such file or folder: " + p
 			if k == 0 && !strings.ContainsAny(p, "/.") {
 				msg += fmt.Sprintf(" (to search for several words, join them: '%s|%s')", o.pattern, p)
@@ -1279,4 +1313,13 @@ func (o *options) setValue(flag byte, v string, number func(string, string) (int
 		o.globs = append(o.globs, v)
 	}
 	return msg
+}
+
+func looksLikeRefArg(s string) bool {
+	i := strings.IndexByte(s, ':')
+	if i <= 0 || i+1 >= len(s) {
+		return false
+	}
+	filePart := s[:i]
+	return strings.ContainsAny(filePart, "./") && !strings.ContainsAny(filePart, " \t")
 }

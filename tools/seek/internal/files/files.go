@@ -6,13 +6,15 @@ package files
 import (
 	"bytes"
 	"fmt"
-	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"sort"
 	"strings"
+	"sync"
+	"sync/atomic"
 )
 
 // Options select the files.
@@ -112,56 +114,184 @@ func walk(root string, o Options, add func(string, bool)) error {
 		// anyway (as rg does): then git lists nothing and the walk below runs
 		if ps, ok := gitFiles(root); ok && len(ps) > 0 {
 			gitRoots = append(gitRoots, root)
-			for _, p := range ps {
-				st, err := os.Lstat(filepath.Join(root, p))
-				switch {
-				case err == nil && st.Mode().IsRegular():
-					add(filepath.Join(root, p), false)
-				case err == nil && st.IsDir() && strings.HasSuffix(p, "/"):
-					Nested = append(Nested, filepath.Join(root, p)+"/") // an untracked repository
-				}
-			}
+			filterGitFiles(root, ps, add)
 			return nil
 		}
 	}
-	return filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
-		if err != nil {
-			if p == root {
-				return err
+	return walkParallel(root, o, add)
+}
+
+func filterGitFiles(root string, ps []string, add func(string, bool)) {
+	n := len(ps)
+	if n < 64 {
+		for _, p := range ps {
+			full := joinFast(root, p)
+			st, err := os.Lstat(full)
+			switch {
+			case err == nil && st.Mode().IsRegular():
+				add(full, false)
+			case err == nil && st.IsDir() && strings.HasSuffix(p, "/"):
+				Nested = append(Nested, strings.TrimSuffix(full, "/")+"/")
 			}
-			return nil // unreadable: skip
 		}
-		name := d.Name()
-		if d.IsDir() {
-			if p == root {
-				return nil
-			}
-			if name == ".git" || !o.Unrestrict && (skipDirs[name] || strings.HasPrefix(name, ".")) {
-				if name != ".git" && len(skipped) < 50 {
-					skipped = append(skipped, p+"/")
+		return
+	}
+	// Parallel Lstat across workers keeps large git repos fast while preserving exact order.
+	const (
+		kindSkip uint8 = 0
+		kindFile uint8 = 1
+		kindNest uint8 = 2
+	)
+	kinds := make([]uint8, n)
+	fulls := make([]string, n)
+	var next atomic.Int64
+	workers := min(runtime.GOMAXPROCS(0), (n+63)/64)
+	var wg sync.WaitGroup
+	for w := 0; w < workers; w++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			const batch = 64
+			for {
+				start := int(next.Add(batch) - batch)
+				if start >= n {
+					return
 				}
-				return filepath.SkipDir
-			}
-			if !o.Unrestrict {
-				if _, err := os.Stat(filepath.Join(p, ".git")); err == nil {
-					// a repository inside a plain folder: use git's view of it
-					if ps, ok := gitFiles(p); ok {
-						for _, f := range ps {
-							if st, err := os.Lstat(filepath.Join(p, f)); err == nil && st.Mode().IsRegular() {
-								add(filepath.Join(p, f), false)
-							}
-						}
-						return filepath.SkipDir
+				end := min(start+batch, n)
+				for i := start; i < end; i++ {
+					p := ps[i]
+					full := joinFast(root, p)
+					fulls[i] = full
+					st, err := os.Lstat(full)
+					if err != nil {
+						continue
+					}
+					if st.Mode().IsRegular() {
+						kinds[i] = kindFile
+					} else if st.IsDir() && strings.HasSuffix(p, "/") {
+						kinds[i] = kindNest
 					}
 				}
 			}
-			return nil
+		}()
+	}
+	wg.Wait()
+	for i := 0; i < n; i++ {
+		switch kinds[i] {
+		case kindFile:
+			add(fulls[i], false)
+		case kindNest:
+			Nested = append(Nested, strings.TrimSuffix(fulls[i], "/")+"/")
 		}
-		if d.Type().IsRegular() && (o.Unrestrict || !strings.HasPrefix(name, ".") || name == ".env.example") {
-			add(p, false)
+	}
+}
+
+func joinFast(root, rel string) string {
+	if root == "." || root == "" {
+		return rel
+	}
+	if strings.HasSuffix(root, string(filepath.Separator)) {
+		return root + rel
+	}
+	return root + string(filepath.Separator) + rel
+}
+
+// walkParallel traverses a directory tree concurrently with os.ReadDir,
+// matching filepath.WalkDir's skipDirs, hidden-file, and nested-git rules.
+func walkParallel(root string, o Options, add func(string, bool)) error {
+	var (
+		mu       sync.Mutex
+		found    []string
+		localSkp []string
+		rootErr  error
+	)
+	var wg sync.WaitGroup
+	sem := make(chan struct{}, max(runtime.GOMAXPROCS(0)*2, 4))
+
+	var scanDir func(dir string, isRoot bool)
+	scanDir = func(dir string, isRoot bool) {
+		defer wg.Done()
+		entries, err := os.ReadDir(dir)
+		if err != nil {
+			if isRoot {
+				mu.Lock()
+				rootErr = err
+				mu.Unlock()
+			}
+			return
 		}
-		return nil
-	})
+		var filesHere []string
+		var skipHere []string
+		for _, d := range entries {
+			name := d.Name()
+			p := joinFast(dir, name)
+			typ := d.Type()
+			if typ.IsDir() {
+				if name == ".git" || !o.Unrestrict && (skipDirs[name] || strings.HasPrefix(name, ".")) {
+					if name != ".git" {
+						skipHere = append(skipHere, p+"/")
+					}
+					continue
+				}
+				if !o.Unrestrict {
+					if _, err := os.Stat(joinFast(p, ".git")); err == nil {
+						if ps, ok := gitFiles(p); ok {
+							for _, f := range ps {
+								full := joinFast(p, f)
+								if st, err := os.Lstat(full); err == nil && st.Mode().IsRegular() {
+									filesHere = append(filesHere, full)
+								}
+							}
+							continue
+						}
+					}
+				}
+				wg.Add(1)
+				select {
+				case sem <- struct{}{}:
+					go func(sub string) {
+						defer func() { <-sem }()
+						scanDir(sub, false)
+					}(p)
+				default:
+					scanDir(p, false)
+				}
+				continue
+			}
+			if typ.IsRegular() && (o.Unrestrict || !strings.HasPrefix(name, ".") || name == ".env.example") {
+				filesHere = append(filesHere, p)
+			}
+		}
+		if len(filesHere) > 0 || len(skipHere) > 0 {
+			mu.Lock()
+			found = append(found, filesHere...)
+			if len(localSkp) < 50 {
+				for _, s := range skipHere {
+					if len(localSkp) < 50 {
+						localSkp = append(localSkp, s)
+					}
+				}
+			}
+			mu.Unlock()
+		}
+	}
+
+	wg.Add(1)
+	scanDir(root, true)
+	wg.Wait()
+	if rootErr != nil {
+		return rootErr
+	}
+	sort.Strings(localSkp)
+	for _, s := range localSkp {
+		if len(skipped) < 50 {
+			skipped = append(skipped, s)
+		}
+	}
+	for _, f := range found {
+		add(f, false)
+	}
+	return nil
 }
 
 // gitFiles lists what git sees below dir (relative to dir), or false if

@@ -12,6 +12,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"unicode"
 	"unicode/utf8"
 )
@@ -36,6 +37,10 @@ type Pattern struct {
 	// so every line
 	Empty bool
 	words map[string]bool // many whole words: found by splitting lines into words
+	// fastLit bypasses the NFA regex engine for plain single-literal queries
+	// (single ASCII identifier or -F fixed string without -i).
+	fastLit  []byte
+	fastWord bool // require whole-word boundaries around fastLit
 }
 
 // Options say how to read a pattern.
@@ -148,6 +153,13 @@ func Compile(expr string, o Options) (*Pattern, error) {
 			p.fold = p.need != nil
 		}
 	}
+	if p.Smart && len(p.Words) == 1 && !o.IgnoreCase && plainWords(p.Words) {
+		p.fastLit = []byte(p.Words[0])
+		p.fastWord = true
+	} else if o.Fixed && !o.IgnoreCase && !o.Words && expr != "" {
+		p.fastLit = []byte(expr)
+		p.fastWord = p.Smart
+	}
 	return p, nil
 }
 
@@ -162,14 +174,47 @@ func isASCII(b []byte) bool {
 
 // asciiLower lowercases A-Z only, so offsets stay the same.
 func asciiLower(b []byte) []byte {
-	out := make([]byte, len(b))
+	return asciiLowerInto(nil, b)
+}
+
+// isBinaryExt checks known binary extensions without allocating.
+func isBinaryExt(path string) bool {
+	dot := strings.LastIndexByte(path, '.')
+	if dot < 0 || dot+1 >= len(path) {
+		return false
+	}
+	if slash := strings.LastIndexAny(path, `/\`); slash > dot {
+		return false
+	}
+	ext := path[dot+1:]
+	if len(ext) > 8 {
+		return false
+	}
+	var buf [8]byte
+	for i := 0; i < len(ext); i++ {
+		c := ext[i]
+		if c >= 'A' && c <= 'Z' {
+			c += 'a' - 'A'
+		}
+		buf[i] = c
+	}
+	return binaryExt[string(buf[:len(ext)])]
+}
+
+// asciiLowerInto writes the ASCII-lowercased copy of b into dst (reusing its capacity).
+func asciiLowerInto(dst, b []byte) []byte {
+	if cap(dst) < len(b) {
+		dst = make([]byte, len(b))
+	} else {
+		dst = dst[:len(b)]
+	}
 	for i, c := range b {
 		if c >= 'A' && c <= 'Z' {
 			c += 'a' - 'A'
 		}
-		out[i] = c
+		dst[i] = c
 	}
-	return out
+	return dst
 }
 
 // required returns literals one of which every match contains, or nil if
@@ -394,28 +439,52 @@ type Stats struct {
 // Run searches paths in parallel and returns the files with hits, in the
 // order of paths.
 func Run(paths []string, p *Pattern) ([]*File, Stats) {
-	results := make([]*File, len(paths))
+	n := len(paths)
+	if n == 0 {
+		return nil, Stats{}
+	}
+	results := make([]*File, n)
 	var st Stats
 	var mu sync.Mutex
-	jobs := make(chan int)
+	var next atomic.Int64
+	workers := min(runtime.GOMAXPROCS(0), n)
+	const batch = 16
+	const maxReuseBuf = 2 << 20
 	var wg sync.WaitGroup
-	for w := 0; w < runtime.GOMAXPROCS(0); w++ {
+	for w := 0; w < workers; w++ {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
 			var local Stats
-			for i := range jobs {
-				f, skip := searchFile(paths[i], p)
-				switch skip {
-				case "binary":
-					local.Binary++
-					local.BinaryPaths = append(local.BinaryPaths, paths[i])
-				case "too big":
-					local.TooBig++
-				default:
-					local.Files++
+			scratch := make([]byte, 0, 256<<10)
+			var lowerScratch []byte
+			for {
+				start := int(next.Add(batch) - batch)
+				if start >= n {
+					break
 				}
-				results[i] = f
+				end := min(start+batch, n)
+				for i := start; i < end; i++ {
+					var f *File
+					var skip string
+					f, skip, scratch, lowerScratch = searchFileReuse(paths[i], p, scratch, lowerScratch)
+					if cap(scratch) > maxReuseBuf {
+						scratch = make([]byte, 0, 256<<10)
+					}
+					if cap(lowerScratch) > maxReuseBuf {
+						lowerScratch = nil
+					}
+					switch skip {
+					case "binary":
+						local.Binary++
+						local.BinaryPaths = append(local.BinaryPaths, paths[i])
+					case "too big":
+						local.TooBig++
+					default:
+						local.Files++
+					}
+					results[i] = f
+				}
 			}
 			mu.Lock()
 			st.Files += local.Files
@@ -425,10 +494,6 @@ func Run(paths []string, p *Pattern) ([]*File, Stats) {
 			mu.Unlock()
 		}()
 	}
-	for i := range paths {
-		jobs <- i
-	}
-	close(jobs)
 	wg.Wait()
 	sort.Strings(st.BinaryPaths)
 	var out []*File
@@ -453,51 +518,68 @@ var binaryExt = map[string]bool{
 // types aren't opened, and other files are read only as far as needed to
 // see that they're binary.
 func Read(path string) ([]byte, string) {
-	if binaryExt[strings.ToLower(strings.TrimPrefix(filepath.Ext(path), "."))] {
-		return nil, "binary"
+	data, skip, _ := readInto(path, nil)
+	return data, skip
+}
+
+// readInto reads path reusing buf's backing array when large enough.
+// The returned slice may alias buf; callers that retain it must copy it.
+func readInto(path string, buf []byte) ([]byte, string, []byte) {
+	if isBinaryExt(path) {
+		return nil, "binary", buf
 	}
 	f, err := os.Open(path)
 	if err != nil {
-		return nil, "unreadable"
+		return nil, "unreadable", buf
 	}
 	defer f.Close()
 	st, err := f.Stat()
 	if err != nil {
-		return nil, "unreadable"
+		return nil, "unreadable", buf
 	}
-	if st.Size() > MaxSize {
-		return nil, "too big"
+	sz := st.Size()
+	if sz > MaxSize {
+		return nil, "too big", buf
 	}
-	data := make([]byte, st.Size()+1) // +1: notice a file that grew
-	n, err := io.ReadFull(f, data[:min(len(data), 8000)])
-	if bytes.IndexByte(data[:n], 0) >= 0 {
-		return nil, "binary"
+	need := int(sz) + 1 // +1: notice a file that grew
+	if cap(buf) < need {
+		buf = make([]byte, need)
+	} else {
+		buf = buf[:need]
 	}
-	if err == nil && n < len(data) {
+	headLen := min(need, 8000)
+	n, err := io.ReadFull(f, buf[:headLen])
+	if bytes.IndexByte(buf[:n], 0) >= 0 {
+		return nil, "binary", buf
+	}
+	if err == nil && n < need {
 		var m int
-		m, err = io.ReadFull(f, data[n:])
+		m, err = io.ReadFull(f, buf[n:])
 		n += m
 	}
 	if err != nil && err != io.ErrUnexpectedEOF && err != io.EOF {
-		return nil, "unreadable"
+		return nil, "unreadable", buf
 	}
-	return data[:n], ""
+	return buf[:n], "", buf
 }
 
-func searchFile(path string, p *Pattern) (*File, string) {
-	data, skip := Read(path)
+func searchFileReuse(path string, p *Pattern, scratch, lowerScratch []byte) (*File, string, []byte, []byte) {
+	data, skip, scratch := readInto(path, scratch)
 	if skip != "" {
-		return nil, skip
+		return nil, skip, scratch, lowerScratch
 	}
 	var hits []Hit
 	in := data // where the prefilter looks
 	if p.fold && p.words == nil {
-		in = asciiLower(data)
+		lowerScratch = asciiLowerInto(lowerScratch, data)
+		in = lowerScratch
 	}
 	if p.words != nil {
 		hits = wordLines(data, p.words, p.Fold)
 	} else if !p.mayMatch(in) {
-		return nil, ""
+		return nil, "", scratch, lowerScratch
+	} else if p.fastLit != nil {
+		hits = fastLiteralLines(data, p.fastLit, p.fastWord)
 	} else if p.need != nil && shortest(p.need) >= 2 {
 		hits = candidateLines(data, in, p.Re, p.need)
 	} else {
@@ -505,9 +587,63 @@ func searchFile(path string, p *Pattern) (*File, string) {
 	}
 	hits = p.keep(hits)
 	if len(hits) == 0 {
-		return nil, ""
+		return nil, "", scratch, lowerScratch
 	}
-	return &File{Path: path, Data: data, Lines: CountLines(data), Hits: hits, Kind: Kind(path, data)}, ""
+	// Copy data off the worker's reusable scratch buffer only for files with hits.
+	owned := make([]byte, len(data))
+	copy(owned, data)
+	return &File{Path: path, Data: owned, Lines: CountLines(owned), Hits: hits, Kind: Kind(path, owned)}, "", scratch, lowerScratch
+}
+
+// fastLiteralLines finds lines containing lit directly with bytes.Index and
+// optional whole-word boundary checks, bypassing Go's regexp engine completely.
+func fastLiteralLines(data, lit []byte, word bool) []Hit {
+	var hits []Hit
+	line, at := 1, 0
+	litLen := len(lit)
+	for pos := 0; pos < len(data); {
+		i := bytes.Index(data[pos:], lit)
+		if i < 0 {
+			break
+		}
+		matchPos := pos + i
+		start := bytes.LastIndexByte(data[:matchPos], '\n') + 1
+		end := bytes.IndexByte(data[matchPos:], '\n')
+		if end < 0 {
+			end = len(data)
+		} else {
+			end += matchPos
+		}
+		line += bytes.Count(data[at:start], []byte{'\n'})
+		at = start
+		lineBytes := data[start:end]
+		if len(lineBytes) > 0 && lineBytes[len(lineBytes)-1] == '\r' {
+			lineBytes = lineBytes[:len(lineBytes)-1]
+		}
+		var spans [][2]int
+		for p := 0; p <= len(lineBytes)-litLen; {
+			k := bytes.Index(lineBytes[p:], lit)
+			if k < 0 {
+				break
+			}
+			a := p + k
+			b := a + litLen
+			if !word || ((a == 0 || !isWordByte(lineBytes[a-1])) && (b == len(lineBytes) || !isWordByte(lineBytes[b]))) {
+				spans = append(spans, [2]int{a, b})
+				p = b
+			} else {
+				p = a + 1
+			}
+		}
+		if len(spans) > 0 {
+			hits = append(hits, Hit{Line: line, Text: string(lineBytes), Spans: spans})
+		}
+		if end >= len(data) {
+			break
+		}
+		pos = end + 1
+	}
+	return hits
 }
 
 // Lines returns the lines of data that match re.
@@ -570,6 +706,44 @@ func lines(data []byte, fileRe, re *regexp.Regexp) []Hit {
 // required literals, found with bytes.Index: much faster than running the
 // regex over the whole file when it can't skip ahead on its own.
 func candidateLines(data, in []byte, re *regexp.Regexp, need [][]byte) []Hit {
+	if len(need) == 1 {
+		// Single-literal fast path: visits lines in strictly ascending order
+		// without allocating a map or sorting.
+		lit := need[0]
+		var hits []Hit
+		line, at := 1, 0
+		for pos := 0; pos < len(in); {
+			i := bytes.Index(in[pos:], lit)
+			if i < 0 {
+				break
+			}
+			m := pos + i
+			s := bytes.LastIndexByte(data[:m], '\n') + 1
+			end := bytes.IndexByte(data[m:], '\n')
+			if end < 0 {
+				end = len(data)
+			} else {
+				end += m
+			}
+			line += bytes.Count(data[at:s], []byte{'\n'})
+			at = s
+			text := strings.TrimSuffix(string(data[s:end]), "\r")
+			if spans := re.FindAllStringIndex(text, -1); len(spans) > 0 {
+				h := Hit{Line: line, Text: text}
+				for _, sp := range spans {
+					if sp[1] > sp[0] || len(spans) == 1 {
+						h.Spans = append(h.Spans, [2]int{sp[0], sp[1]})
+					}
+				}
+				hits = append(hits, h)
+			}
+			if end >= len(in) {
+				break
+			}
+			pos = end + 1
+		}
+		return hits
+	}
 	starts := map[int]bool{}
 	for _, lit := range need {
 		for pos := 0; pos < len(in); {
