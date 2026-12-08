@@ -3,8 +3,6 @@ package search
 
 import (
 	"bytes"
-	"io"
-	"os"
 	"path/filepath"
 	"regexp"
 	"regexp/syntax"
@@ -519,48 +517,12 @@ var binaryExt = map[string]bool{
 // see that they're binary.
 func Read(path string) ([]byte, string) {
 	data, skip, _ := readInto(path, nil)
-	return data, skip
-}
-
-// readInto reads path reusing buf's backing array when large enough.
-// The returned slice may alias buf; callers that retain it must copy it.
-func readInto(path string, buf []byte) ([]byte, string, []byte) {
-	if isBinaryExt(path) {
-		return nil, "binary", buf
+	if skip != "" {
+		return nil, skip
 	}
-	f, err := os.Open(path)
-	if err != nil {
-		return nil, "unreadable", buf
-	}
-	defer f.Close()
-	st, err := f.Stat()
-	if err != nil {
-		return nil, "unreadable", buf
-	}
-	sz := st.Size()
-	if sz > MaxSize {
-		return nil, "too big", buf
-	}
-	need := int(sz) + 1 // +1: notice a file that grew
-	if cap(buf) < need {
-		buf = make([]byte, need)
-	} else {
-		buf = buf[:need]
-	}
-	headLen := min(need, 8000)
-	n, err := io.ReadFull(f, buf[:headLen])
-	if bytes.IndexByte(buf[:n], 0) >= 0 {
-		return nil, "binary", buf
-	}
-	if err == nil && n < need {
-		var m int
-		m, err = io.ReadFull(f, buf[n:])
-		n += m
-	}
-	if err != nil && err != io.ErrUnexpectedEOF && err != io.EOF {
-		return nil, "unreadable", buf
-	}
-	return buf[:n], "", buf
+	owned := make([]byte, len(data))
+	copy(owned, data)
+	return owned, ""
 }
 
 func searchFileReuse(path string, p *Pattern, scratch, lowerScratch []byte) (*File, string, []byte, []byte) {
