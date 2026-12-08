@@ -117,6 +117,8 @@ var extractors = []extractor{
 	rustDiag, rustTestFailure, rustPanic, rustSummary,
 	goBuildErrors, goTestFailure, goPanic, goSummary,
 	pytestSections, pytestSummary,
+	jsTestFail,
+	ruffDiag, mypyDiag,
 	tscError, tscSummary,
 	gccStyle, javacError, javacSummary,
 	eslint,
@@ -150,7 +152,7 @@ func Digest(lines []string, exit int) *Report {
 	// go test without -v prints neither "=== RUN" nor passing tests
 	t := &r.Tests
 	t.Unknown = s.tools["go test"] && !s.goVerbose && t.PkgOK+t.PkgFailed > t.PkgNoRun
-	r.Errors = foldRepeated(fold(r.Errors))
+	r.Errors = dedupCascade(foldRepeated(fold(r.Errors)))
 	r.Warnings = foldWarnings(r.Warnings)
 	if s.tools["cargo test"] { // cargo prints failures in completion order: make it stable
 		sort.SliceStable(r.Failures, func(i, j int) bool { return naturalLess(r.Failures[i].Title, r.Failures[j].Title) })

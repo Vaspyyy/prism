@@ -257,13 +257,19 @@ func TestFailedTest(t *testing.T) {
 			testcmd.Failed{Target: ref.Target{Path: "sub/tests/test_x.py", Name: "TestA.test_b", Kind: "def"}, Printed: "sub/tests/test_x.py::TestA::test_b[a-[1]]"}},
 		{"pytest", "TestA.test_b", "tests/test_x.py:TestA.test_b",
 			testcmd.Failed{Target: ref.Target{Path: "tests/test_x.py", Name: "TestA.test_b", Kind: "def"}, Printed: "tests/test_x.py::TestA::test_b"}},
+		{"vitest", "math > adds", "",
+			testcmd.Failed{Target: ref.Target{Path: "", Name: "adds", Kind: "test"}, Printed: "adds"}},
+		{"jest", "Math › works", "",
+			testcmd.Failed{Target: ref.Target{Path: "", Name: "works", Kind: "test"}, Printed: "works"}},
+		{"bun test", "math > adds", "",
+			testcmd.Failed{Target: ref.Target{Path: "", Name: "adds", Kind: "test"}, Printed: "adds"}},
 	} {
 		got, ok := failedTest(&digest.Item{Kind: "fail", Title: c.title, Runner: c.runner}, c.test)
 		if !ok || got != c.want {
 			t.Errorf("failedTest(%s %q) = %+v, %v", c.runner, c.title, got, ok)
 		}
 	}
-	for _, c := range [][2]string{{"go test", ""}, {"jest", "a.test.js:works"}, {"go test", "internal/files/files_test.go"}} {
+	for _, c := range [][2]string{{"go test", ""}, {"junit", "A.java:works"}, {"go test", "internal/files/files_test.go"}} {
 		if _, ok := failedTest(&digest.Item{Kind: "fail", Title: "x", Runner: c[0]}, c[1]); ok {
 			t.Errorf("failedTest(%s, %q): ok", c[0], c[1])
 		}

@@ -168,6 +168,9 @@ func run(args []string) int {
 		fmt.Fprint(os.Stderr, helpText(wantsColor(os.Stderr)))
 		return 2
 	}
+	if argv[0] == "bisect" {
+		return runBisect(argv[1:], os.Stdout, os.Stderr)
+	}
 	if o.json && o.raw {
 		return o.usage("--raw and --json both decide what stdout gets: use one of them")
 	}

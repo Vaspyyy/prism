@@ -83,6 +83,24 @@ func allFailures(r *digest.Report, lines []string) bool {
 // header names the test without its file. ok is false for a failure
 // without a test ref.
 func failedTest(it *digest.Item, test string) (testcmd.Failed, bool) {
+	switch it.Runner {
+	case "vitest", "jest", "bun test":
+		path := locFile(it.Loc)
+		name := strings.TrimSpace(it.Title)
+		if name == "" {
+			return testcmd.Failed{}, false
+		}
+		// Keep the leaf test name after " > " / " › " so -t matches cleanly.
+		if idx := strings.LastIndex(name, " > "); idx >= 0 {
+			name = strings.TrimSpace(name[idx+3:])
+		} else if idx := strings.LastIndex(name, " › "); idx >= 0 {
+			name = strings.TrimSpace(name[idx+len(" › "):])
+		}
+		return testcmd.Failed{
+			Target:  ref.Target{Path: path, Name: name, Kind: "test"},
+			Printed: name,
+		}, true
+	}
 	pr := ref.Parse(test, nil)
 	if test == "" || pr.Name == "" {
 		return testcmd.Failed{}, false
@@ -104,6 +122,31 @@ func failedTest(it *digest.Item, test string) (testcmd.Failed, bool) {
 		return testcmd.Failed{}, false
 	}
 	return testcmd.Failed{Target: t, Printed: printed}, true
+}
+
+func locFile(loc string) string {
+	if loc == "" {
+		return ""
+	}
+	for i := 0; i < 2; i++ {
+		idx := strings.LastIndexByte(loc, ':')
+		if idx <= 0 {
+			break
+		}
+		tail := loc[idx+1:]
+		allDigits := len(tail) > 0
+		for j := 0; j < len(tail); j++ {
+			if tail[j] < '0' || tail[j] > '9' {
+				allDigits = false
+				break
+			}
+		}
+		if !allDigits {
+			break
+		}
+		loc = loc[:idx]
+	}
+	return loc
 }
 
 // resolved is a directory with symlinks resolved, or as given if it can't be.

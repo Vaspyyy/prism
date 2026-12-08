@@ -8,7 +8,7 @@ import (
 
 var (
 	goPkgHdrRe   = regexp.MustCompile(`^# (\S+)( \[.*\])?$`)
-	goFileErrRe  = regexp.MustCompile(`^(\S+\.go):(\d+)(?::(\d+))?: (.+)$`)
+	goFileErrRe  = regexp.MustCompile(`^(?:vet:\s+)?(\S+\.go):(\d+)(?::(\d+))?: (.+)$`)
 	goFailRe     = regexp.MustCompile(`^(\s*)--- FAIL: (\S+) \([\d.]+s\)$`)
 	goPassRe     = regexp.MustCompile(`^\s*--- PASS: `)
 	goSkipRe     = regexp.MustCompile(`^\s*--- SKIP: `)

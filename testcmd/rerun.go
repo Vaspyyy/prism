@@ -50,8 +50,9 @@ func Rerun(root, cwd string, argv []string, failed []Failed) (Cmd, bool) {
 		return pytestRerun(root, cwd, argv[:3], argv[3:], failed)
 	case name == "cargo":
 		return cargoRerun(root, cwd, argv, failed)
+	default:
+		return jsRerun(root, cwd, argv, failed)
 	}
-	return Cmd{}, false
 }
 
 // RerunNext is Rerun as a crux suggestion, with the reason worded by
