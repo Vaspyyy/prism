@@ -43,6 +43,50 @@ type opts struct {
 // Run runs crux with the given arguments and returns its exit code.
 func Run(args []string) int { return run(args) }
 
+// Check runs argv in-process using crux's runner, digest parser, and Prism ref
+// resolver, returning the exit code and the formatted crux report (with `in <ref>`
+// annotations). Used in-process by `splice --check` and `crux bisect`.
+func Check(argv []string, cwd string, color bool, budget int) (int, string, error) {
+	if len(argv) == 0 {
+		return 2, "", fmt.Errorf("no check command given")
+	}
+	if code, msg := checkCommand(argv[0]); code != 0 {
+		return code, "", fmt.Errorf("%s: %s", argv[0], msg)
+	}
+	if cwd == "" {
+		cwd, _ = os.Getwd()
+	}
+	if budget <= 0 {
+		budget = 40
+	}
+	env := append(os.Environ(), "LC_ALL=C.UTF-8", "LANG=C.UTF-8", "LANGUAGE=en")
+	var lines []string
+	res, err := runner.Run(argv, env, func(raw string) {
+		lines = append(lines, digest.Clean(raw))
+	})
+	if err != nil {
+		return 1, "", err
+	}
+	digest.Relative = cwd
+	digest.CheckFiles = true
+	digest.GoModule, digest.GoModuleDir = goModule(cwd)
+	digest.CargoNoFailFast = cargoNoFailFast(argv)
+	r := digest.Digest(lines, res.Exit)
+	rr := render.Run{Argv: argv, Exit: res.Exit, Signal: res.Signal, Duration: res.Duration, Lines: lines}
+	info, _ := repo.Detect(cwd)
+	resolver := refs.New(cwd)
+	resolver.SetRepo(info)
+	var st work.State
+	ropts := render.Options{
+		Color:  color,
+		Budget: budget,
+		Refs:   markedLines(resolver, &st),
+		Shown:  shown(resolver, &st),
+	}
+	body := render.Report(rr, r, ropts)
+	return res.Exit, body, nil
+}
+
 func run(args []string) int {
 	o := opts{budget: 60, args: args}
 	var argv []string

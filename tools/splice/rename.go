@@ -470,6 +470,9 @@ func rename(o options, out *bufio.Writer, p painter) int {
 		fmt.Fprintf(out, "not written: %s\n", strings.Join(left, ", "))
 		return 1
 	}
+	if o.check != "" && !o.dry && len(written) > 0 {
+		return runCheck(s, written, o.check, o.keepOnFail, out, p, bool(p))
+	}
 	return 0
 }
 

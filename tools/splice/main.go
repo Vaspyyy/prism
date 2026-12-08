@@ -24,6 +24,8 @@ type options struct {
 	old, new         string
 	inside           bool     // --inside-words: the old word inside longer words too
 	not              []string // --not: places a rename leaves alone
+	check            string   // --check '<cmd>': verify written edits via crux, auto-rollback on fail
+	keepOnFail       bool     // --keep-on-fail: keep edits even if --check fails
 }
 
 // Run runs splice with the given arguments and returns its exit code.
@@ -180,6 +182,9 @@ func run(args []string, stdin io.Reader, stdinTTY bool, out *bufio.Writer, tty b
 		fmt.Fprintf(out, "not written: %s\n", strings.Join(left, ", "))
 		return 1
 	}
+	if o.check != "" && !o.dry && len(written) > 0 {
+		return runCheck(s, written, o.check, o.keepOnFail, out, p, color)
+	}
 	return 0
 }
 
@@ -305,6 +310,16 @@ func parse(args []string) (options, int, string) {
 			}
 			i++
 			o.not = append(o.not, args[i])
+		case a == "--check":
+			if i+1 >= len(args) {
+				return o, 2, "--check takes a verification command (e.g. --check 'go test ./...')"
+			}
+			i++
+			o.check = args[i]
+		case strings.HasPrefix(a, "--check="):
+			o.check = strings.TrimPrefix(a, "--check=")
+		case a == "--keep-on-fail":
+			o.keepOnFail = true
 		default:
 			return o, 2, fmt.Sprintf("unknown flag %s (splice -h lists them)", a)
 		}

@@ -918,6 +918,64 @@ func (s *session) write() (written []*file, err error) {
 	return written, nil
 }
 
+// rollback atomically restores every file in written to its pre-splice state:
+// newly created files are removed, and modified files have their exact original
+// bytes and permissions restored.
+func (s *session) rollback(written []*file) error {
+	var firstErr error
+	for i := len(written) - 1; i >= 0; i-- {
+		f := written[i]
+		if f.created {
+			if err := os.Remove(f.abs); err != nil && !os.IsNotExist(err) && firstErr == nil {
+				firstErr = fmt.Errorf("remove %s: %w", f.rel, err)
+			}
+			continue
+		}
+		if !f.exists {
+			continue
+		}
+		if f.info != nil && links(f.info) > 1 {
+			if err := os.WriteFile(f.abs, f.orig, f.mode); err != nil && firstErr == nil {
+				firstErr = fmt.Errorf("restore %s: %w", f.rel, err)
+			}
+			continue
+		}
+		dir := filepath.Dir(f.abs)
+		t, err := os.CreateTemp(dir, "."+filepath.Base(f.abs)+".splice-rollback-*")
+		if err != nil {
+			if firstErr == nil {
+				firstErr = fmt.Errorf("restore %s: %w", f.rel, err)
+			}
+			continue
+		}
+		tmp := t.Name()
+		_, werr := t.Write(f.orig)
+		if werr == nil {
+			werr = t.Sync()
+		}
+		if werr == nil {
+			werr = t.Chmod(f.mode)
+		}
+		if cerr := t.Close(); werr == nil {
+			werr = cerr
+		}
+		if werr != nil {
+			os.Remove(tmp)
+			if firstErr == nil {
+				firstErr = fmt.Errorf("restore %s: %w", f.rel, werr)
+			}
+			continue
+		}
+		if err := os.Rename(tmp, f.abs); err != nil {
+			os.Remove(tmp)
+			if firstErr == nil {
+				firstErr = fmt.Errorf("restore %s: %w", f.rel, err)
+			}
+		}
+	}
+	return firstErr
+}
+
 // changed tells whether f's content differs from what was read.
 func (f *file) changed() bool {
 	return f.created || f.exists && f.out() != string(f.orig)
