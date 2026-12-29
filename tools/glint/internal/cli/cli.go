@@ -31,7 +31,7 @@ import (
 	toolpack "github.com/Vaspyyy/prism/tools/pack"
 )
 
-const version = "0.14.0"
+const version = "0.15.0-dev"
 
 type options struct {
 	all                         int
@@ -54,6 +54,7 @@ type options struct {
 	thumbs                      string
 	interactive, watch          bool
 	agentMode, outline          bool
+	slice, stamp                bool
 	packMode                    bool
 	noContext                   bool
 	projects                    bool
@@ -89,7 +90,9 @@ func newFlagSet(o *options) *flagSet {
 	f.BoolVarP(&o.card, "card", "C", false, "project card: stack, git, languages, TODOs")
 	f.BoolVarP(&o.watch, "watch", "W", false, "keep the listing live as files change")
 	f.BoolVarP(&o.agentMode, "agent", "A", false, "compact, token-efficient output for AI agents")
-	f.IntVar(&o.budget, "budget", 200, "with --agent: approximate line budget for the tree")
+	f.IntVar(&o.budget, "budget", 200, "line budget for the agent tree or source lines in --slice")
+	f.BoolVar(&o.slice, "slice", false, "numbered working-file excerpts for file:Name, file:line or file:start-end")
+	f.BoolVar(&o.stamp, "stamp", false, "with --slice: tag source spans and suppress unchanged tagged excerpts")
 	f.BoolVar(&o.outline, "outline", false, "with --agent: list symbols (funcs, types) with line numbers")
 	f.BoolVar(&o.packMode, "pack", false, "pack repository into Markdown for a notebook AI (passes remaining args to pack)")
 	f.BoolVar(&o.noContext, "no-context", false, "ignore context; also PRISM_NO_CONTEXT=1")
@@ -274,6 +277,27 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return 0
 	}
 	jsonOut = o.json
+	if o.stamp && !o.slice && !o.help {
+		return die(errors.New("--stamp needs --slice"))
+	}
+	if o.slice && !o.help {
+		if o.json || o.copy || o.interactive || o.watch || o.treemap || o.du || o.projects || o.card || o.thumbs != "" || o.initShell != "" {
+			return die(errors.New("--slice is a text view and cannot be combined with another view or action"))
+		}
+		if o.changed || o.since != "" || o.onlyCode || len(o.exts) > 0 || len(o.ignore) > 0 || o.outline {
+			return die(errors.New("--slice needs explicit refs and cannot filter a directory or outline"))
+		}
+		if len(a.flags.Args()) == 0 {
+			return die(errors.New("--slice needs file:Name, file:line or file:start-end"))
+		}
+		if !a.flags.Changed("budget") {
+			o.budget = 48
+		}
+		if o.budget < 1 {
+			return die(errors.New("--budget must be at least 1"))
+		}
+		return agent.Slice(a.out, a.errOut, a.flags.Args(), o.budget, o.stamp)
+	}
 	if o.copy && !o.help && !o.version {
 		if o.json {
 			return die(errors.New("--copy has no JSON output"))

@@ -201,6 +201,19 @@ glint, seek, recap and crux name files, symbols and locations the same way, so a
 
 Paths are relative to the repository root. The format is specified in [Prism](https://github.com/Vaspyyy/prism/blob/main/docs/refs.md).
 
+### Read selected source lines
+
+```sh
+glint --slice internal/cli/cli.go:parseAge main.go:1-11
+glint --slice --budget 16 internal/agent/agent.go:170
+```
+
+`--slice` reads local files relative to the current directory. Run it at the repo root to use the paths in an outline. A name selects the definition, a line selects its enclosing symbol or a small window, and a range selects those exact lines. Use a qualified name or `#2` to distinguish duplicate definitions. Ambiguity produces a list of choices. Symbol boundaries are approximate.
+
+The default budget is 48 source lines across all arguments. Headers and diagnostics are extra. Refs for the same path share a read and overlapping lines print once. Partial ranges show the full span, so you can request just the missing lines. The text view clips long lines after 320 characters and escapes control characters. It accepts regular UTF-8 files up to 4 MiB and rejects symlinks, binary data, missing refs and JSON mode. It reads the working file only. For an older revision use `git show REV:path`.
+
+For repeat checks, `glint --slice --stamp file.go:Name` also prints a reusable `file.go:Name~tag`. Pass that tagged ref to the same command later. An unchanged span prints just its current location, even when the symbol moved. A change prints the new excerpt and a fresh tag. Glint stores nothing. The tag is the first 16 hex digits of SHA-256 over the full resolved span, including line endings, before clipping. It says nothing about callers or test results. A matching tag cannot fill in lines you never saw.
+
 ## JSON
 
 `--json` prints one JSON document per run: the envelope glint shares with seek, recap and crux, specified in [Prism](https://github.com/Vaspyyy/prism/blob/main/docs/output.md). It has `schema`, `tool`, `version`, `args` and `repo` (root, branch, HEAD, uncommitted changes), then `result`, or `error` when the run failed.
