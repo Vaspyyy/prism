@@ -46,6 +46,29 @@ func TestTraceCompareTimingAndJSON(t *testing.T) {
 	}
 }
 
+func TestProfilePathThroughRootAlias(t *testing.T) {
+	root := t.TempDir()
+	alias := filepath.Join(t.TempDir(), "alias")
+	if err := os.Symlink(root, alias); err != nil {
+		t.Skipf("directory symlinks unavailable: %v", err)
+	}
+	file := filepath.Join(root, "render.go")
+	if err := os.WriteFile(file, []byte("package render"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct{ root, file string }{
+		{root, filepath.Join(alias, "render.go")},
+		{alias, file},
+	} {
+		if got, ok := normalizeRepoPath(c.root, c.file); !ok || got != "render.go" {
+			t.Errorf("alias lost: %q, %t", got, ok)
+		}
+	}
+	if _, ok := normalizeRepoPath(root, filepath.Join(t.TempDir(), "other.go")); ok {
+		t.Error("classified external source as a repo file")
+	}
+}
+
 func TestTraceProfPprofMapsToPrismRefs(t *testing.T) {
 	dir := t.TempDir()
 	srcDir := filepath.Join(dir, "internal", "render")

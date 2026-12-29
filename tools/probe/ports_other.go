@@ -20,6 +20,10 @@ func listListeningPorts(includeUDP bool) ([]PortEntry, error) {
 	}
 	out, err := exec.Command(lsof, args...).Output()
 	if err != nil && len(out) == 0 {
+		// lsof exits 1 with no diagnostic when no sockets match.
+		if e, ok := err.(*exec.ExitError); ok && e.ExitCode() == 1 && len(e.Stderr) == 0 {
+			return []PortEntry{}, nil
+		}
 		return nil, err
 	}
 	var entries []PortEntry

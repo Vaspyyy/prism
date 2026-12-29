@@ -201,8 +201,18 @@ func analyzePprofFiles(paths []string, rootDir string, includeAll bool, topN int
 	var totalAllocB int64
 
 	outlineCache := make(map[string][]outline.Symbol)
+	type sourcePath struct {
+		path  string
+		local bool
+	}
+	sources := make(map[string]sourcePath)
 	getOrCreate := func(fnName, fileName string, line int) *agg {
-		relPath, inRepo := normalizeRepoPath(rootDir, fileName)
+		src, known := sources[fileName]
+		if !known {
+			src.path, src.local = normalizeRepoPath(rootDir, fileName)
+			sources[fileName] = src
+		}
+		relPath, inRepo := src.path, src.local
 		prismRef := ""
 		if inRepo {
 			prismRef = resolveRefCached(rootDir, relPath, line, outlineCache)
@@ -447,8 +457,19 @@ func normalizeRepoPath(rootDir, fileName string) (string, bool) {
 	}
 	cleanFile := filepath.Clean(fileName)
 	cleanRoot := filepath.Clean(rootDir)
-	if rel, err := filepath.Rel(cleanRoot, cleanFile); err == nil && !strings.HasPrefix(rel, "..") && !filepath.IsAbs(rel) {
+	if rel, err := filepath.Rel(cleanRoot, cleanFile); err == nil && filepath.IsLocal(rel) {
 		return filepath.ToSlash(rel), true
+	}
+	// Profiles and the working directory can spell the same root differently
+	// (notably /var vs /private/var on macOS). Only remap real, local files.
+	if filepath.IsAbs(cleanRoot) && filepath.IsAbs(cleanFile) {
+		if realFile, err := filepath.EvalSymlinks(cleanFile); err == nil {
+			if realRoot, err := filepath.EvalSymlinks(cleanRoot); err == nil {
+				if rel, err := filepath.Rel(realRoot, realFile); err == nil && filepath.IsLocal(rel) {
+					return filepath.ToSlash(rel), true
+				}
+			}
+		}
 	}
 	return filepath.ToSlash(cleanFile), false
 }
