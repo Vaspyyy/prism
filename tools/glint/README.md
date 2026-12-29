@@ -212,7 +212,7 @@ glint --slice --budget 16 internal/agent/agent.go:170
 
 The default budget is 48 source lines across all arguments. Headers and diagnostics are extra. Refs for the same path share a read and overlapping lines print once. Partial ranges show the full span, so you can request just the missing lines. The text view clips long lines after 320 characters and escapes control characters. It accepts regular UTF-8 files up to 4 MiB and rejects symlinks, binary data, missing refs and JSON mode. It reads the working file only. For an older revision use `git show REV:path`.
 
-For repeat checks, `glint --slice --stamp file.go:Name` also prints a reusable `file.go:Name~tag`. Pass that tagged ref to the same command later. An unchanged span prints just its current location, even when the symbol moved. A change prints the new excerpt and a fresh tag. Glint stores nothing. The tag is the first 16 hex digits of SHA-256 over the full resolved span, including line endings, before clipping. It says nothing about callers or test results. A matching tag cannot fill in lines you never saw.
+For repeat checks, `glint --slice --stamp file.go:Name` also prints a reusable `file.go:Name~tag`. Pass that tagged ref to the same command later. An unchanged span prints its current location, even when the symbol moved. A single explicit range just returns `unchanged`. Keep your existing tag in either case. A change prints the new excerpt and a fresh tag. Glint stores nothing. The tag is the first 16 hex digits of SHA-256 over the full resolved span, including line endings, before clipping. It says nothing about callers or test results. A matching tag cannot fill in lines you never saw.
 
 ## JSON
 

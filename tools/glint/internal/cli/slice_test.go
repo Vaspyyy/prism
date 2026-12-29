@@ -161,6 +161,26 @@ func TestStampContentAndReuse(t *testing.T) {
 	}
 }
 
+func TestStampDoesNotEchoKnownRefs(t *testing.T) {
+	isolate(t)
+	t.Chdir(t.TempDir())
+	write(t, "a.txt", "abc")
+	const key = "a.txt:1-1~ba7816bf8f01cfea"
+	out, diag, status := runSlice(t, "--stamp", "a.txt:1-1")
+	if status != 0 || diag != "" || out != key+"\n1 abc\n" {
+		t.Fatalf("repeated path: %d %q %q", status, out, diag)
+	}
+	out, diag, status = runSlice(t, "--stamp", key)
+	if status != 0 || diag != "" || out != "unchanged\n" {
+		t.Fatalf("unexpected echo: %d %q %q", status, out, diag)
+	}
+	write(t, "b.txt", "abc")
+	out, diag, status = runSlice(t, "--stamp", key, "b.txt:1-1~ba7816bf8f01cfea")
+	if status != 0 || diag != "" || out != "unchanged a.txt:1-1\nunchanged b.txt:1-1\n" {
+		t.Fatalf("ambiguous batch: %d %q %q", status, out, diag)
+	}
+}
+
 func TestSliceDeepSymbol(t *testing.T) {
 	isolate(t)
 	t.Chdir(t.TempDir())

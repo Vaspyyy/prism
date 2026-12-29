@@ -114,7 +114,17 @@ func Slice(out, errOut io.Writer, args []string, budget int, stamp bool) int {
 				tag := hex.EncodeToString(sum[:8])
 				suffix = " " + quote(r.String()+"~"+tag)
 				if r.prior == tag {
-					fmt.Fprintln(out, printable(fmt.Sprintf("unchanged %s:%d-%d%s", quote(path), lo, hi, suffix), 1024))
+					// The caller already has this tag. Retain the location when
+					// a symbol could have moved or a batch needs disambiguation.
+					if len(seen) == 1 && r.End > 0 {
+						fmt.Fprintln(out, "unchanged")
+					} else {
+						where := fmt.Sprintf("unchanged %s:%d-%d", quote(path), lo, hi)
+						if label != "" {
+							where += " " + label
+						}
+						fmt.Fprintln(out, printable(where, 1024))
+					}
 					continue
 				}
 				if r.prior != "" {
@@ -137,7 +147,15 @@ func Slice(out, errOut io.Writer, args []string, budget int, stamp bool) int {
 				}
 			}
 			header := fmt.Sprintf("%s:%d-%d", quote(path), start, end)
-			if label != "" {
+			if stamp {
+				// The reusable ref already gives the path. Explicit ranges
+				// also contain both endpoints unless the budget clipped them.
+				header = fmt.Sprintf("L%d-%d", start, end)
+				if r.End > 0 && start == lo && end == hi {
+					header = ""
+				}
+			}
+			if label != "" && (!stamp || r.Line > 0 || r.Name != label) {
 				header += " " + label
 			}
 			if start != lo || end != hi {
@@ -146,7 +164,7 @@ func Slice(out, errOut io.Writer, args []string, budget int, stamp bool) int {
 			if count > 0 {
 				header += fmt.Sprintf(" (already shown: %d)", count)
 			}
-			fmt.Fprintln(out, printable(header+suffix, 1024))
+			fmt.Fprintln(out, printable(strings.TrimPrefix(header+suffix, " "), 1024))
 			for i := start; i <= end; i++ {
 				if !shown[i] {
 					line := bytes.TrimSuffix(data[offsets[i-1]:offsets[i]], []byte("\n"))
