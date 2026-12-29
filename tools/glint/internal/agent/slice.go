@@ -22,12 +22,23 @@ type sliceRequest struct {
 	prior string
 }
 
-// Slice prints numbered excerpts for explicit working-tree refs. Keep the
-// budget global and read each named path once, even for nonadjacent refs.
-func Slice(out, errOut io.Writer, args []string, budget int, stamp bool) int {
+// SliceOptions selects a single source for the whole batch. The default
+// is the working tree, which needs no Git process.
+type SliceOptions struct {
+	Budget int
+	Stamp  bool
+	Staged bool
+	Rev    string
+}
+
+// Slice prints numbered excerpts. Keep the budget global and read each
+// named path once, even for nonadjacent refs.
+func Slice(out, errOut io.Writer, args []string, opts SliceOptions) int {
+	budget, stamp := opts.Budget, opts.Stamp
 	byPath := make(map[string][]sliceRequest)
 	var paths []string
-	seen := make(map[sliceRequest]bool)
+	seen := make(map[[2]string]bool)
+	spelling := make(map[string]string)
 	for _, arg := range args {
 		key, prior := arg, ""
 		if stamp {
@@ -42,14 +53,39 @@ func Slice(out, errOut io.Writer, args []string, budget int, stamp bool) int {
 			fmt.Fprintf(errOut, "glint: %q: expected file:Name, file:line or file:start-end\n", arg)
 			return 2
 		}
-		if seen[r] {
+		// Share a read across spellings without changing the first ref's
+		// output. Only collapse .. in Git paths. On disk it can cross a link.
+		path := r.Path
+		if opts.Staged || opts.Rev != "" {
+			path = sliceGitPath(path)
+		} else {
+			for strings.HasPrefix(path, "./") && !strings.HasPrefix(path, ".//") {
+				path = path[2:]
+			}
+		}
+		if first, ok := spelling[path]; ok {
+			r.Path = first
+		} else {
+			spelling[path] = r.Path
+		}
+		id := [2]string{r.String(), prior}
+		if seen[id] {
 			continue
 		}
-		seen[r] = true
+		seen[id] = true
 		if byPath[r.Path] == nil {
 			paths = append(paths, r.Path)
 		}
 		byPath[r.Path] = append(byPath[r.Path], r)
+	}
+	read, source := sliceData, ""
+	if opts.Staged || opts.Rev != "" {
+		snapshot, err := openGitSource(paths, opts.Rev)
+		if err != nil {
+			fmt.Fprintf(errOut, "glint: %v\n", err)
+			return 2
+		}
+		read, source = snapshot.read, snapshot.label
 	}
 	remaining, status := len(seen), 0
 	for _, path := range paths {
@@ -57,7 +93,7 @@ func Slice(out, errOut io.Writer, args []string, budget int, stamp bool) int {
 			break
 		}
 		refs := byPath[path]
-		data, err := sliceData(path)
+		data, err := read(path)
 		if err != nil {
 			fmt.Fprintf(errOut, "glint: %q: %s\n", path, errMsg(err))
 			status = 2
@@ -105,6 +141,10 @@ func Slice(out, errOut io.Writer, args []string, budget int, stamp bool) int {
 				fmt.Fprintf(errOut, "glint: %q: %v\n", r.String(), err)
 				status = 2
 				continue
+			}
+			if source != "" {
+				fmt.Fprintln(out, source)
+				source = ""
 			}
 			suffix := ""
 			if stamp {
@@ -196,6 +236,10 @@ func sliceData(path string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	return sliceText(data)
+}
+
+func sliceText(data []byte) ([]byte, error) {
 	if len(data) > outline.MaxSize || bytes.IndexByte(data, 0) >= 0 || !utf8.Valid(data) {
 		return nil, fmt.Errorf("expected UTF-8 text up to %d bytes without NUL", outline.MaxSize)
 	}
@@ -218,7 +262,7 @@ func sliceRange(r ref.Ref, n int, targets []ref.Target, names []ref.Ref) (int, i
 		if r.Line > 0 {
 			return max(1, r.Line-3), min(n, r.Line+3), "", nil
 		}
-		return 0, 0, "", fmt.Errorf("no matching symbol in the working file")
+		return 0, 0, "", fmt.Errorf("no matching symbol in the selected file")
 	case 1:
 		i := matches[0]
 		t := targets[i]

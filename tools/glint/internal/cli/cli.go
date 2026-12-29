@@ -54,7 +54,8 @@ type options struct {
 	thumbs                      string
 	interactive, watch          bool
 	agentMode, outline          bool
-	slice, stamp                bool
+	slice, stamp, staged        bool
+	rev                         string
 	packMode                    bool
 	noContext                   bool
 	projects                    bool
@@ -91,7 +92,9 @@ func newFlagSet(o *options) *flagSet {
 	f.BoolVarP(&o.watch, "watch", "W", false, "keep the listing live as files change")
 	f.BoolVarP(&o.agentMode, "agent", "A", false, "compact, token-efficient output for AI agents")
 	f.IntVar(&o.budget, "budget", 200, "line budget for the agent tree or source lines in --slice")
-	f.BoolVar(&o.slice, "slice", false, "numbered working-file excerpts for file:Name, file:line or file:start-end")
+	f.BoolVar(&o.slice, "slice", false, "numbered excerpts for file:Name, file:line or file:start-end")
+	f.BoolVar(&o.staged, "staged", false, "with --slice: read the Git index instead of working files")
+	f.StringVar(&o.rev, "rev", "", "with --slice: read one local commit instead of working files")
 	f.BoolVar(&o.stamp, "stamp", false, "with --slice: tag source spans and suppress unchanged tagged excerpts")
 	f.BoolVar(&o.outline, "outline", false, "with --agent: list symbols (funcs, types) with line numbers")
 	f.BoolVar(&o.packMode, "pack", false, "pack repository into Markdown for a notebook AI (passes remaining args to pack)")
@@ -280,6 +283,16 @@ func run(args []string, stdout, stderr io.Writer) int {
 	if o.stamp && !o.slice && !o.help {
 		return die(errors.New("--stamp needs --slice"))
 	}
+	if !o.help && (o.staged || a.flags.Changed("rev")) {
+		switch {
+		case !o.slice || o.noGit:
+			return die(errors.New("--staged and --rev need --slice with Git enabled"))
+		case o.staged && a.flags.Changed("rev"):
+			return die(errors.New("choose only one of --staged and --rev"))
+		case !o.staged && o.rev == "":
+			return die(errors.New("--rev needs a commit"))
+		}
+	}
 	if o.slice && !o.help {
 		if o.json || o.copy || o.interactive || o.watch || o.treemap || o.du || o.projects || o.card || o.thumbs != "" || o.initShell != "" {
 			return die(errors.New("--slice is a text view and cannot be combined with another view or action"))
@@ -296,7 +309,9 @@ func run(args []string, stdout, stderr io.Writer) int {
 		if o.budget < 1 {
 			return die(errors.New("--budget must be at least 1"))
 		}
-		return agent.Slice(a.out, a.errOut, a.flags.Args(), o.budget, o.stamp)
+		return agent.Slice(a.out, a.errOut, a.flags.Args(), agent.SliceOptions{
+			Budget: o.budget, Stamp: o.stamp, Staged: o.staged, Rev: o.rev,
+		})
 	}
 	if o.copy && !o.help && !o.version {
 		if o.json {

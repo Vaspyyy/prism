@@ -214,7 +214,16 @@ glint --slice --budget 16 internal/agent/agent.go:170
 
 `--slice` reads local files relative to the current directory. Run it at the repo root to use the paths in an outline. A name selects the definition, a line selects its enclosing symbol or a small window, and a range selects those exact lines. Use a qualified name or `#2` to distinguish duplicate definitions. Ambiguity produces a list of choices. Symbol boundaries are approximate.
 
-The default budget is 48 source lines across all arguments. Headers and diagnostics are extra. Refs for the same path share a read and overlapping lines print once. Partial ranges show the full span, so you can request just the missing lines. The text view clips long lines after 320 characters and escapes control characters. It accepts regular UTF-8 files up to 4 MiB and rejects symlinks, binary data, missing refs and JSON mode. It reads the working file only. For an older revision use `git show REV:path`.
+The default budget is 48 source lines across all arguments. Headers and diagnostics are extra. Refs for the same path share a read and overlapping lines print once. Partial ranges show the full span, so you can request just the missing lines. The text view clips long lines after 320 characters and escapes control characters. It accepts regular UTF-8 files up to 4 MiB and rejects symlinks, binary data, missing refs and JSON mode.
+
+By default a slice shows your working file. Use `--staged` for the index, including tracked files with no staged edit, or `--rev REV` for a local commit. The first output line identifies the index or the resolved commit. Pass one source per command and paths below the current directory. Glint reads raw Git blobs, without checkout filters. It rejects missing or conflicted entries and never substitutes the working copy.
+
+```sh
+glint --slice --staged internal/cli/cli.go:parseAge
+glint --slice --rev HEAD --stamp internal/cli/cli.go:parseAge
+```
+
+You can reuse a tag across these views. For example, take the tagged ref from the second command and pass it to `glint --slice --staged --stamp` to check the staged version. The tag records content only. Keep the revision with your notes.
 
 For repeat checks, `glint --slice --stamp file.go:Name` also prints a reusable `file.go:Name~tag`. Pass that tagged ref to the same command later. An unchanged span prints its current location, even when the symbol moved. A single explicit range just returns `unchanged`. Keep your existing tag in either case. A change prints the new excerpt and a fresh tag. Glint stores nothing. The tag is the first 16 hex digits of SHA-256 over the full resolved span, including line endings, before clipping. It says nothing about callers or test results. A matching tag cannot fill in lines you never saw.
 

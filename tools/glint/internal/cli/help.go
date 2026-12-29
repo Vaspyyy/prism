@@ -15,7 +15,7 @@ var helpGroups = []struct {
 	flags []string
 }{
 	{"Views", []string{"long", "oneline", "tree", "level", "interactive", "projects", "map", "thumbs", "card", "watch", "json", "width"}},
-	{"For agents", []string{"agent", "budget", "outline", "slice", "stamp", "pack", "no-context"}},
+	{"For agents", []string{"agent", "budget", "outline", "slice", "stamp", "staged", "rev", "pack", "no-context"}},
 	{"Filtering", []string{"all", "only-dirs", "only-files", "code", "ext", "directory", "ignore", "gitignore", "changed", "since"}},
 	{"Sorting", []string{"sort", "sort-time", "sort-size", "sort-ext", "reverse", "group-dirs"}},
 	{"Details", []string{"peek", "git", "commits", "heat", "no-git", "du", "bars", "bytes", "time-style", "octal", "inode", "links", "group", "no-owner", "no-header", "no-summary"}},
@@ -95,6 +95,7 @@ func printAgentHelp(w io.Writer, flags *flagSet) {
 		{"glint --pack [dir]", "pack repository into one Markdown file for notebook AIs"},
 		{"glint --slice file:Name ...", "source for symbols, lines or ranges (48 source lines total by default)"},
 		{"glint --slice --stamp REF", "copy the returned REF~tag next time to skip unchanged source"},
+		{"glint --slice --staged REF", "read the index, or use --rev HEAD for the commit"},
 		{"glint -A --outline [dir]", "repo map with inline symbol outlines"},
 		{"glint -A --code [dir]", "source, config and doc files only (skip media/binaries)"},
 		{"glint -A --ext go,rs [dir]", "filter to specific file extensions"},
