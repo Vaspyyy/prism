@@ -188,7 +188,7 @@ render/ (1 file, 63B; newest file 5m ago) [1 branch]
 
 Context only marks: the same entries are listed with it or without it. It costs a few git commands, which run while glint reads the tree and look only at what's listed: `glint -A <file>` asks git about that file, and a map without `--outline` only needs to know which files changed. In a folder of projects only the opened projects are asked, and git leaves their index alone (no optional locks), as glint's own git status of them does. Plain listings (`glint -l`, `glint -T`, …) never load it, and `--no-context` or `PRISM_NO_CONTEXT=1` turns it off, for scripts and tests that compare outputs.
 
-On a Rust workspace with about 4,000 files, `glint -A` came to roughly 2,900 tokens. For comparison, `tree -L 2` was about 13,000 and `git ls-files` about 50,000, and neither includes git state or line counts. The format was refined over several rounds of comparisons in which different models used glint alongside `ls`, `tree`, `git` and `du` on real projects.
+On a Rust workspace with about 4,000 files, `glint -A` came to roughly 2,900 tokens. For comparison, `tree -L 2` was about 13,000 and `git ls-files` about 50,000, and neither includes git state or line counts. These counts cover just the printed output. An agent’s total also depends on the prompt, follow-up calls and response. The format was refined over several rounds of comparisons in which different models used glint alongside `ls`, `tree`, `git` and `du` on real projects.
 
 ## Refs
 
@@ -202,6 +202,10 @@ glint, seek, recap and crux name files, symbols and locations the same way, so a
 Paths are relative to the repository root. The format is specified in [Prism](https://github.com/Vaspyyy/prism/blob/main/docs/refs.md).
 
 ### Read selected source lines
+
+Check `glint --help` for `--slice` and `--stamp`. If your release lacks them, the development build is available with `go install github.com/Vaspyyy/glint@main`. If you run Glint through Prism, use `go install github.com/Vaspyyy/prism/cmd/prism@main` and `prism glint`.
+
+These examples use paths in the standalone Glint checkout.
 
 ```sh
 glint --slice internal/cli/cli.go:parseAge main.go:1-11

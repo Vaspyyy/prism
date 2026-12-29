@@ -24,6 +24,8 @@ prism mcp              # stdio JSON-RPC 2.0 MCP server exposing prism_brief and 
 prism install-links    # create/verify symlinks next to the prism binary
 ```
 
+For numbered source slices and reusable tags, check `prism glint --help` for `--slice` and `--stamp`. If they are missing, install the development build with `go install github.com/Vaspyyy/prism/cmd/prism@main`. See [the Glint examples](tools/glint/README.md#read-selected-source-lines).
+
 ## Library Architecture
 
 The core library packages remain **100% stdlib-only** (enforced in CI) so external Go consumers can import them cleanly:
