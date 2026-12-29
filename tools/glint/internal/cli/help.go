@@ -85,7 +85,7 @@ func printHelp(w io.Writer, flags *flagSet, p *theme.Painter) {
 }
 
 // printAgentHelp prints a compact, plain-text, agent-oriented reference when
-// stdout is piped (so AI agents without a skill file immediately discover -A).
+// stdout is piped so callers immediately discover -A.
 func printAgentHelp(w io.Writer, flags *flagSet) {
 	fmt.Fprintf(w, "glint v%s — budgeted codebase map & directory explorer (auto-switches to -A when piped)\n\n", version)
 	fmt.Fprintln(w, "AGENT QUICK REFERENCE (replaces ls, tree, find, git status, wc -l):")

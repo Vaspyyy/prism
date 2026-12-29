@@ -33,7 +33,7 @@ Done when: glint, seek and recap build against `prism` and their existing tests 
   - Grouped output already satisfies the concatenation rule. Check it for impl members and nested symbols.
 - **glint**: `--outline` shows the qualified name when the signature doesn't show it as-is.
 - **crux**: imports `prism/outline`, adds `in <ref>` to every error and failure with a location (basis `location`), and the failing test's ref.
-- Docs: each tool's README and `skill/SKILL.md` get one shared paragraph on refs (the same text everywhere, maintained in this repo).
+- Docs: describe the shared ref format in the tool READMEs and maintain the specification in this repo.
 
 Done when: the cross-tool test passes (every ref printed by any tool in the acceptance scenario resolves in every other tool that takes symbols).
 
@@ -135,7 +135,7 @@ Fixed since v1:
 - **glint** had a data race in directory listing that CI's race detector caught (glint#5).
 - **glint hung on a named pipe** called like a file it reads (`go.mod`, `main.go`, a README) or behind a symlink: 164 of 1026 probed runs never came back. It now reads regular files only, without waiting (glint 0.10.1).
 - **A seek search without hits was its most expensive one**: looking for similar names took every core for seconds (3.3 s and 21 s of CPU in 4,700 Rust files). It compares each name once and keeps only the ones alike: 0.4 s (seek 0.5.1).
-- **seek had no agent skill**, unlike glint, recap and crux. `skill/SKILL.md` covers its refs, context marks and `next:` lines (seek 0.5.1).
+- **seek** added an agent skill covering refs, context marks and `next:` lines (seek 0.5.1).
 - **v0.6.3** of Prism was tagged on the wrong commit (the same code as v0.6.2) and is retracted in go.mod; v0.6.4 is that release.
 
 ## Decisions taken

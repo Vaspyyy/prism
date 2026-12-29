@@ -128,8 +128,6 @@ Each run keeps a small compressed snapshot in `~/.local/state/glint/du/` (30 per
 
 ## For coding agents
 
-A ready-made Claude Code skill is in [`skill/SKILL.md`](skill/SKILL.md). Install it with `mkdir -p ~/.claude/skills/glint && cp skill/SKILL.md ~/.claude/skills/glint/`.
-
 `glint -A` prints a plain-text description of a directory that's meant to be read by an AI agent. The first lines say what the project is, what state git is in, what changed and what's ignored. After that comes a tree that fits a line budget (200 lines by default, set with `--budget`).
 
 ```console
@@ -191,13 +189,6 @@ render/ (1 file, 63B; newest file 5m ago) [1 branch]
 Context only marks: the same entries are listed with it or without it. It costs a few git commands, which run while glint reads the tree and look only at what's listed: `glint -A <file>` asks git about that file, and a map without `--outline` only needs to know which files changed. In a folder of projects only the opened projects are asked, and git leaves their index alone (no optional locks), as glint's own git status of them does. Plain listings (`glint -l`, `glint -T`, …) never load it, and `--no-context` or `PRISM_NO_CONTEXT=1` turns it off, for scripts and tests that compare outputs.
 
 On a Rust workspace with about 4,000 files, `glint -A` came to roughly 2,900 tokens. For comparison, `tree -L 2` was about 13,000 and `git ls-files` about 50,000, and neither includes git state or line counts. The format was refined over several rounds of comparisons in which different models used glint alongside `ls`, `tree`, `git` and `du` on real projects.
-
-To have your agent use it, add something like this to its instructions (for example `AGENTS.md`):
-
-```md
-To explore directories, prefer `glint -A [dir]` over `ls`, `tree`, `find` or `git ls-files`.
-`glint -A <file>` lists a file's symbols with line numbers.
-```
 
 ## Refs
 
